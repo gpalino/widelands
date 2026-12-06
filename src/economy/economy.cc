@@ -587,7 +587,7 @@ bool Economy::needs_ware_or_worker(DescriptionIndex const ware_or_worker_type,
 			}
 
 			// Or maybe some nearby warehouse has it...
-			if (!warehouses_with_stock.empty()) {
+			if (!warehouses_with_stock.empty() && flag->get_district_center(type_) != nullptr) {
 				Map* map = owner().egbase().mutable_map();
 				Route r;
 				Flag* f = const_cast<Flag*>(flag);
