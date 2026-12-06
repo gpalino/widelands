@@ -395,6 +395,7 @@ endif()
 
 if(NOT (
         # after successful tests add here other platforms from https://cmake.org/cmake/help/latest/variable/CMAKE_SYSTEM_NAME.html
+        CMAKE_SYSTEM_NAME STREQUAL "FreeBSD" OR
         CMAKE_SYSTEM_NAME STREQUAL "Linux" OR
         WIN32
        ))
