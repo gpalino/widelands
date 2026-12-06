@@ -90,14 +90,18 @@ ReplayReader::ReplayReader(Game& game, const std::string& filename) : replaytime
 		}
 
 		game.enabled_addons().clear();
-		GameLoader gl(temp_file, game);
-		Widelands::GamePreloadPacket gpdp;
-		gl.preload_game(gpdp);
-		game.set_win_condition_displayname(gpdp.get_win_condition());
-		game.set_win_condition_duration(gpdp.get_win_condition_duration());
-		gl.load_game();
+		{
+			GameLoader gl(temp_file, game);
+			Widelands::GamePreloadPacket gpdp;
+			gl.preload_game(gpdp);
+			game.set_win_condition_displayname(gpdp.get_win_condition());
+			game.set_win_condition_duration(gpdp.get_win_condition_duration());
+			gl.load_game();
+		}
 		game.postload_addons();
 
+		// The map filesystem still reads from the temporary savegame, which keeps it open.
+		game.create_tempfile_and_save_mapdata(FileSystem::ZIP);
 		delete_temp_file(temp_file);
 
 		game.rng().read_state(*cmdlog_);
@@ -224,6 +228,8 @@ ReplayWriter::ReplayWriter(Game& game, const std::string& filename)
 		gl.load_game();
 	}
 	verb_log_info("Done reloading the game from replay");
+	// The map filesystem still reads from the temporary savegame, which keeps it open.
+	game.create_tempfile_and_save_mapdata(FileSystem::ZIP);
 	delete_temp_file(temp_savegame);
 
 	game.enqueue_command(new CmdReplaySyncWrite(game.get_gametime() + kReplaySyncInterval));
