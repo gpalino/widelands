@@ -35,6 +35,9 @@
 #include <mach-o/dyld.h>
 #include <unistd.h>
 #endif
+#ifdef __FreeBSD__
+#include <sys/sysctl.h>
+#endif
 #include <sys/stat.h>
 #include <sys/types.h>
 
@@ -107,6 +110,17 @@ std::string get_executable_directory(const bool logdir) {
 		throw wexception("could not find the path of the main executable");
 	}
 	executabledir = std::string(buffer.get());
+	executabledir.resize(executabledir.rfind('/') + 1);
+#endif
+#ifdef __FreeBSD__
+	// procfs is usually not mounted on FreeBSD, so ask the kernel directly.
+	int mib[4] = {CTL_KERN, KERN_PROC, KERN_PROC_PATHNAME, -1};
+	char buffer[PATH_MAX];
+	size_t size = sizeof(buffer);
+	if (sysctl(mib, 4, buffer, &size, nullptr, 0) != 0 || size == 0) {
+		throw wexception("could not find the path of the main executable");
+	}
+	executabledir = std::string(buffer);
 	executabledir.resize(executabledir.rfind('/') + 1);
 #endif
 #ifdef __linux__

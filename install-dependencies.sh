@@ -89,6 +89,10 @@ if [ -z "$DISTRO" ]; then
       DISTRO="arch"
    elif grep void /etc/os-release > /dev/null 2>&1; then
      DISTRO="void"
+   elif [ "$(uname -s)" = "FreeBSD" ]; then
+     DISTRO="freebsd"
+   elif [ "$(uname -s)" = "OpenBSD" ]; then
+     DISTRO="openbsd"
    elif brew --prefix > /dev/null 2>&1; then
      DISTRO="homebrew"
    fi
@@ -112,12 +116,17 @@ asio_not_packaged() {
 }
 
 sudo_or_su() {
-   if hash sudo 2>/dev/null ; then
+   if [ "$(id -u)" -eq 0 ]; then
+      "$@"
+   elif hash sudo 2>/dev/null ; then
       # sudo wants it split
       sudo "$@"
+   elif hash doas 2>/dev/null ; then
+      doas "$@"
    else
-      # su wants it as a single argument
-      su -c "$*"
+      # su wants it as a single argument. The user name must precede -c,
+      # because BSD su treats an -c before it as a login class.
+      su root -c "$*"
    fi
 }
 
@@ -158,7 +167,7 @@ elif [ "$DISTRO" = "debian" ]; then
 
 elif [ "$DISTRO" = "freebsd" ]; then
    echo "Installing dependencies for FreeBSD..."
-   sudo_or_su pkg install $@ git asio cmake glew png sdl2_image sdl2_mixer sdl2_ttf minizip
+   sudo_or_su pkg install $@ git asio cmake glew png python3 sdl2_image sdl2_mixer sdl2_ttf minizip
 
 elif [ "$DISTRO" = "openbsd" ]; then
    echo "Installing dependencies for OpenBSD..."
