@@ -118,7 +118,7 @@ asio_not_packaged() {
 sudo_or_su() {
    if [ "$(id -u)" -eq 0 ]; then
       "$@"
-   elif hash sudo 2>/dev/null ; then
+   elif command -v sudo >/dev/null 2>&1 ; then
       # sudo wants it split
       sudo "$@"
    elif hash doas 2>/dev/null ; then
