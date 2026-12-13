@@ -66,8 +66,6 @@ inline uint16_t level_from_key(const Widelands::TypeAndLevel key) {
 
 namespace Widelands {
 
-const uint32_t TrainingSite::training_state_multiplier_ = 1;
-
 /**
  * The contents of 'table' are documented in
  * /data/tribes/buildings/trainingsites/atlanteans/dungeon/init.lua
@@ -324,7 +322,7 @@ TrainingSite::TrainingSite(const TrainingSiteDescr& d)
 	init_upgrades();
 	current_upgrade_ = upgrades_.end();
 	set_post_timer(Duration(6000));
-	max_stall_val_ = training_state_multiplier_ * d.get_max_stall();
+	max_stall_val_ = d.get_max_stall();
 }
 
 /**
@@ -495,26 +493,26 @@ void TrainingSite::update_soldier_request(const bool needs_update_statuses) {
 			force_rebuild_soldier_requests_ = true;
 		}
 
-		if (needs_update_statuses && soldiers_.size() > capacity_) {
+		if (needs_update_statuses) {
 			update_upgrade_statuses(false);
 			drop_all_soldiers_from_vector(untrainable_soldiers_);
-			if (soldiers_.size() <= capacity_) {
-				// Let next run deal with refilling
-				return;
-			}
 		}
 
-		if (soldiers_.size() > capacity_) {
-			// TODO(tothxa): For the sake of simplicity, this drops the least preferred soldiers first,
-			//               even if they can be trained right away, and keeps the most preferred ones
-			//               even if they're stalled.
-			//               Should this be reversed? Or use a penalty system?
-			std::vector<Soldier*> soldiers_copy(soldiers_);
-			if (capacity_ == 0) {
-				drop_all_soldiers_from_vector(soldiers_copy);
-			} else {
-				drop_soldiers_from_vector(soldiers_copy, soldiers_.size() - capacity_);
-			}
+		if (soldiers_.size() <= capacity_) {
+			// If we dropped too many soldiers, then we leave it to the next run to deal with
+			// refilling instead of trying to cover all possible corner cases.
+			return;
+		}
+
+		// TODO(tothxa): For the sake of simplicity, this drops the least preferred soldiers first,
+		//               even if they can be trained right away, and keeps the most preferred ones
+		//               even if they're stalled.
+		//               Should this be reversed? Or use a penalty system?
+		std::vector<Soldier*> soldiers_copy(soldiers_);
+		if (capacity_ == 0) {
+			drop_all_soldiers_from_vector(soldiers_copy);
+		} else {
+			drop_soldiers_from_vector(soldiers_copy, soldiers_.size() - capacity_);
 		}
 
 		return;
