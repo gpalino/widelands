@@ -25,7 +25,8 @@ jobs:
         echo "vcpkg_key=vcpkg_cache-${{ hashFiles( 'utils/windows/vcpkg_deps' ) }}-${REF}" >> $GITHUB_OUTPUT
       shell: bash
     - name: Restore vcpkg and its artifacts.
-      uses: actions/cache@v4
+      id: vcpkg_cache
+      uses: actions/cache/restore@v5
       with:
         # Explicit path here because env is overridden by msvc-dev-cmd
         path: C:\vcpkg\installed
@@ -34,6 +35,14 @@ jobs:
     - name: Installing dependencies
       run: ./install-dependencies.sh vcpkg --triplet=${{ env.VCPKG_TARGET_TRIPLET }}
       shell: bash
+    - name: Save vcpkg artifacts
+      # Saved right away, so that a failing build or test still keeps the dependencies
+      if: steps.vcpkg_cache.outputs.cache-hit != 'true'
+      uses: actions/cache/save@v5
+      with:
+        path: C:\vcpkg\installed
+        key: |
+          ${{ steps.prepare.outputs.vcpkg_key }}-x64
     - name: Configure MSVC development console
       uses: ilammy/msvc-dev-cmd@v1
       with:
