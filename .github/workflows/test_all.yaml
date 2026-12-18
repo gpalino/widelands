@@ -17,6 +17,9 @@ jobs:
   macos26_arm64_appleclang:
     uses: ./.github/workflows/test_macos26_arm64_appleclang.yaml
 
+  probe_macos_gl:
+    uses: ./.github/workflows/probe_macos_gl.yaml
+
   release:
     name: Test release
     if: ${{ always() }}

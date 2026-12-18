@@ -1,0 +1,65 @@
+name: probe - macos opengl
+on:
+  workflow_call:
+
+jobs:
+  probe:
+    name: macOS 26 OpenGL probe
+    runs-on: macos-26
+    steps:
+    - name: Display hardware
+      run: system_profiler SPDisplaysDataType
+    - name: Install SDL2
+      run: brew install sdl2
+    - name: Probe OpenGL contexts
+      run: |
+        cat > probe.c <<'EOF'
+        #include <SDL.h>
+        #include <SDL_opengl.h>
+        #include <stdio.h>
+
+        /* accelerated: -1 leaves the attribute at its default */
+        static void probe(int accelerated, int major, int minor, int core) {
+        	SDL_GL_ResetAttributes();
+        	if (accelerated >= 0) {
+        		SDL_GL_SetAttribute(SDL_GL_ACCELERATED_VISUAL, accelerated);
+        	}
+        	SDL_GL_SetAttribute(SDL_GL_CONTEXT_MAJOR_VERSION, major);
+        	SDL_GL_SetAttribute(SDL_GL_CONTEXT_MINOR_VERSION, minor);
+        	if (core) {
+        		SDL_GL_SetAttribute(SDL_GL_CONTEXT_PROFILE_MASK, SDL_GL_CONTEXT_PROFILE_CORE);
+        	}
+        	SDL_Window* w = SDL_CreateWindow("probe", 0, 0, 320, 200, SDL_WINDOW_OPENGL | SDL_WINDOW_HIDDEN);
+        	if (w == NULL) {
+        		printf("accel=%d %d.%d core=%d: window FAILED: %s\n", accelerated, major, minor, core, SDL_GetError());
+        		return;
+        	}
+        	SDL_GLContext c = SDL_GL_CreateContext(w);
+        	if (c == NULL) {
+        		printf("accel=%d %d.%d core=%d: context FAILED: %s\n", accelerated, major, minor, core, SDL_GetError());
+        	} else {
+        		SDL_GL_MakeCurrent(w, c);
+        		printf("accel=%d %d.%d core=%d: OK renderer='%s' version='%s'\n", accelerated, major, minor, core,
+        		       (const char*)glGetString(GL_RENDERER), (const char*)glGetString(GL_VERSION));
+        		SDL_GL_DeleteContext(c);
+        	}
+        	SDL_DestroyWindow(w);
+        }
+
+        int main(void) {
+        	if (SDL_Init(SDL_INIT_VIDEO) != 0) {
+        		printf("SDL_Init FAILED: %s\n", SDL_GetError());
+        		return 1;
+        	}
+        	printf("video driver: %s\n", SDL_GetCurrentVideoDriver());
+        	probe(1, 2, 1, 0);
+        	probe(-1, 2, 1, 0);
+        	probe(0, 2, 1, 0);
+        	probe(1, 3, 2, 1);
+        	probe(-1, 3, 2, 1);
+        	SDL_Quit();
+        	return 0;
+        }
+        EOF
+        clang -o probe probe.c $(sdl2-config --cflags --libs) -framework OpenGL
+        ./probe
