@@ -25,6 +25,9 @@ jobs:
           set -e
           freebsd-version
           cc --version
+          # The synced checkout belongs to another user than the VM shell
+          git config --global --add safe.directory "$(pwd)"
+          git log --oneline -1
           mkdir build
           cd build
           cmake .. -G Ninja -DCMAKE_BUILD_TYPE:STRING="RelWithDebInfo" -DOPTION_BUILD_WEBSITE_TOOLS="OFF" -DOPTION_BUILD_TESTS="ON" -DOPTION_ASAN="OFF" -DOPTION_TSAN="OFF" -DOPTION_BUILD_CODECHECK="OFF" -DUSE_FLTO_IF_AVAILABLE="OFF" -DOPTION_FORCE_EMBEDDED_MINIZIP="ON" -DCMAKE_JOB_POOLS="linking=1" -DCMAKE_JOB_POOL_LINK=linking
