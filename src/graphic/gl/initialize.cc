@@ -21,6 +21,7 @@
 #include <csignal>
 #include <regex>
 
+#include <SDL_error.h>
 #include <SDL_messagebox.h>
 
 #include "base/i18n.h"
@@ -47,6 +48,17 @@ SDL_GLContext initialize(
 	SDL_GL_SetAttribute(SDL_GL_DOUBLEBUFFER, 1);
 
 	SDL_GLContext gl_context = SDL_GL_CreateContext(sdl_window);
+	if (gl_context == nullptr) {
+		// Machines without a hardware renderer (e.g. virtual machines) can still
+		// offer a software renderer, which SDL only selects when acceleration is
+		// not required.
+		log_warn("Could not create an accelerated OpenGL context: %s\n", SDL_GetError());
+		SDL_GL_SetAttribute(SDL_GL_ACCELERATED_VISUAL, -1);
+		gl_context = SDL_GL_CreateContext(sdl_window);
+		if (gl_context == nullptr) {
+			log_err("Could not create an OpenGL context: %s\n", SDL_GetError());
+		}
+	}
 	SDL_GL_MakeCurrent(sdl_window, gl_context);
 
 	SDL_GL_SetSwapInterval(0);
