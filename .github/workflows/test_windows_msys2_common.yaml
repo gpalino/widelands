@@ -1,0 +1,80 @@
+name: test - windows msys2 (common)
+on:
+  workflow_call:
+    inputs:
+      msystem:
+        description: 'MSYS2 environment, e.g. MINGW64 or CLANG64'
+        required: true
+        type: string
+      cc:
+        description: 'C compiler inside the environment, e.g. gcc or clang'
+        required: true
+        type: string
+      cxx:
+        description: 'C++ compiler inside the environment, e.g. g++ or clang++'
+        required: true
+        type: string
+      name:
+        description: 'Configuration name used for artifacts, e.g. mingw64-gcc'
+        required: true
+        type: string
+
+jobs:
+  windows-msys2:
+    name: Windows 2025 x64 ${{ inputs.msystem }} RelWithDebInfo
+    runs-on: windows-2025
+    env:
+      ARTIFACT_NAME: Widelands-${{ github.sha }}-${{ inputs.name }}-RelWithDebInfo-x64
+    steps:
+    - name: Checkout
+      uses: actions/checkout@v6
+      with:
+        fetch-depth: 1
+    - name: Installing dependencies
+      uses: msys2/setup-msys2@v2
+      with:
+        msystem: ${{ inputs.msystem }}
+        update: true
+        pacboy: >-
+          toolchain:p cmake:p ninja:p asio:p glew:p icu:p libpng:p
+          SDL2:p SDL2_image:p SDL2_mixer:p SDL2_ttf:p
+    - name: Compiler
+      shell: msys2 {0}
+      run: |
+        export CC=${{ inputs.cc }} CXX=${{ inputs.cxx }}
+        "$CXX" --version
+        mkdir build
+        cd build
+        cmake -G Ninja .. -DCMAKE_BUILD_TYPE=RelWithDebInfo -DOPTION_BUILD_WEBSITE_TOOLS=OFF -DOPTION_BUILD_TESTS=ON -DOPTION_ASAN=OFF -DOPTION_TSAN=OFF -DUSE_XDG=OFF -DOPTION_BUILD_CODECHECK=OFF -DUSE_FLTO_IF_AVAILABLE=OFF -DCMAKE_JOB_POOLS="linking=1" -DCMAKE_JOB_POOL_LINK=linking -DOPTION_BUILD_WINSTATIC=ON -DOPTION_FORCE_EMBEDDED_MINIZIP=ON
+        if grep -q REVDETECT-BROKEN VERSION; then exit 1; fi
+        cmake --build .
+        cd src
+        # MinGW keeps the debug information (DWARF) inside the executable
+        "/c/Program Files/7-Zip/7z.exe" a -tzip "../../${ARTIFACT_NAME}.zip" widelands.exe
+    - name: Uploading executable
+      uses: actions/upload-artifact@v7
+      with:
+        name: Widelands RelWithDebInfo Windows x64 Binary (${{ inputs.name }})
+        path: ${{ github.workspace }}\${{ env.ARTIFACT_NAME }}.zip
+        if-no-files-found: error
+    - name: Install software OpenGL (Mesa llvmpipe)
+      # The runner has no OpenGL driver beyond GDI 1.1; opengl32.dll next to the
+      # executable takes precedence over the system one.
+      env:
+        GH_TOKEN: ${{ github.token }}
+      run: |
+        URL="$(gh release view --repo pal1000/mesa-dist-win --json assets \
+                 --jq '.assets[].url | select(test("release-msvc\\.7z$"))')"
+        echo "Downloading $URL"
+        curl -sSL -o mesa.7z "$URL"
+        "/c/Program Files/7-Zip/7z.exe" x -omesa mesa.7z > /dev/null
+        cp -v mesa/x64/*.dll build/src/
+      shell: bash
+    - name: download savegame testcases
+      run: utils/test/download_loadgame_testcases.sh
+      shell: bash
+    - name: Testsuite
+      env:
+        GALLIUM_DRIVER: llvmpipe
+      run: python ./regression_test.py --ignore-error-code -b build/src/widelands.exe
+      shell: bash

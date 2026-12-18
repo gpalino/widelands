@@ -1,0 +1,39 @@
+name: test - freebsd 15.2 x64 clang
+on:
+  workflow_call:
+
+jobs:
+  freebsd:
+    name: FreeBSD 15.2 x64 clang RelWithDebInfo
+    runs-on: ubuntu-latest
+    steps:
+    - name: Checkout
+      uses: actions/checkout@v6
+      with:
+        fetch-depth: 1
+    - name: Build and test in FreeBSD VM
+      uses: vmactions/freebsd-vm@v1
+      with:
+        release: "15.2"
+        mem: 12288
+        sync: rsync
+        copyback: false
+        prepare: |
+          pkg install -y bash curl git cmake ninja python3 asio glew png icu gettext-tools \
+            sdl2 sdl2_image sdl2_mixer sdl2_ttf xorg-vfbserver mesa-dri mesa-demos
+        run: |
+          set -e
+          freebsd-version
+          cc --version
+          mkdir build
+          cd build
+          cmake .. -G Ninja -DCMAKE_BUILD_TYPE:STRING="RelWithDebInfo" -DOPTION_BUILD_WEBSITE_TOOLS="OFF" -DOPTION_BUILD_TESTS="ON" -DOPTION_ASAN="OFF" -DOPTION_TSAN="OFF" -DOPTION_BUILD_CODECHECK="OFF" -DUSE_FLTO_IF_AVAILABLE="OFF" -DOPTION_FORCE_EMBEDDED_MINIZIP="ON" -DCMAKE_JOB_POOLS="linking=1" -DCMAKE_JOB_POOL_LINK=linking
+          grep -v REVDETECT-BROKEN VERSION
+          ninja
+          cd ..
+          Xvfb :99 -screen 0 800x600x24 -ac +extension GLX &
+          sleep 5
+          export DISPLAY=:99.0 SDL_VIDEODRIVER=x11
+          glxinfo -B
+          utils/test/download_loadgame_testcases.sh
+          python3 ./regression_test.py --ignore-error-code -b build/src/widelands

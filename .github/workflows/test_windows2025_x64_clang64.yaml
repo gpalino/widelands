@@ -1,0 +1,12 @@
+name: test - windows 2025 x64 msys2 clang64 clang
+on:
+  workflow_call:
+
+jobs:
+  windows-msys2:
+    uses: ./.github/workflows/test_windows_msys2_common.yaml
+    with:
+      msystem: CLANG64
+      cc: clang
+      cxx: clang++
+      name: clang64-clang

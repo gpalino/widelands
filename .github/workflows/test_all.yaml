@@ -17,18 +17,31 @@ jobs:
   macos26_arm64_appleclang:
     uses: ./.github/workflows/test_macos26_arm64_appleclang.yaml
 
+  macos26_x64_appleclang:
+    uses: ./.github/workflows/test_macos26_x64_appleclang.yaml
+
+  windows2025_x64_mingw64gcc:
+    uses: ./.github/workflows/test_windows2025_x64_mingw64gcc.yaml
+
+  windows2025_x64_clang64:
+    uses: ./.github/workflows/test_windows2025_x64_clang64.yaml
+
+  freebsd152_x64_clang:
+    uses: ./.github/workflows/test_freebsd152_x64_clang.yaml
+
   probe_macos_gl:
     uses: ./.github/workflows/probe_macos_gl.yaml
 
   release:
     name: Test release
     if: ${{ always() }}
-    needs: [ubuntu2604_x64_gcc16, windows2025_x64_msvc2026, macos26_arm64_appleclang]
+    needs: [ubuntu2604_x64_gcc16, windows2025_x64_msvc2026, windows2025_x64_mingw64gcc, windows2025_x64_clang64, macos26_arm64_appleclang, macos26_x64_appleclang, freebsd152_x64_clang]
     runs-on: ubuntu-latest
     permissions:
       contents: write
     env:
       GH_TOKEN: ${{ github.token }}
+      NEEDS: ${{ toJSON(needs) }}
     steps:
       - name: Download artifacts
         uses: actions/download-artifact@v8
@@ -45,9 +58,7 @@ jobs:
             echo
             echo "| Configuration | Result |"
             echo "|---|---|"
-            echo "| ubuntu2604_x64_gcc16 | ${{ needs.ubuntu2604_x64_gcc16.result }} |"
-            echo "| windows2025_x64_msvc2026 | ${{ needs.windows2025_x64_msvc2026.result }} |"
-            echo "| macos26_arm64_appleclang | ${{ needs.macos26_arm64_appleclang.result }} |"
+            jq -r 'to_entries[] | "| \(.key) | \(.value.result) |"' <<< "$NEEDS"
           } > release_notes
           cat release_notes
           # A re-run of the same commit on the same day replaces the earlier release

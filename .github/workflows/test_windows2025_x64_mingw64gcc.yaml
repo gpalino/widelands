@@ -1,0 +1,12 @@
+name: test - windows 2025 x64 msys2 mingw64 gcc
+on:
+  workflow_call:
+
+jobs:
+  windows-msys2:
+    uses: ./.github/workflows/test_windows_msys2_common.yaml
+    with:
+      msystem: MINGW64
+      cc: gcc
+      cxx: g++
+      name: mingw64-gcc
