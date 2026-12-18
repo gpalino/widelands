@@ -212,6 +212,13 @@ class WidelandsTestCase():
                 stdout_file.write(colorize('Timed out.', error_color))
                 stdout_file.write('\n')
             end_time = get_time()
+            # On Windows, Widelands writes its log to files in the home directory
+            for logname in ('stdout.txt', 'stderr.txt'):
+                logpath = os.path.join(self.run_dir, logname)
+                if os.path.exists(logpath):
+                    with open(logpath, encoding='utf-8', errors='replace') as log:
+                        stdout_file.write(log.read())
+                    os.unlink(logpath)
             stdout_file.flush()
             self.duration = datetime.timedelta(seconds = end_time - start_time)
             stdout_file.write('\n')
