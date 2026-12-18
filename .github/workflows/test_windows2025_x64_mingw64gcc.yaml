@@ -10,3 +10,5 @@ jobs:
       cc: gcc
       cxx: g++
       name: mingw64-gcc
+      # Some packages exist only as older builds on the mirror, which the script handles
+      install_dependencies_arg: msys64

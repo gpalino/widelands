@@ -18,6 +18,11 @@ on:
         description: 'Configuration name used for artifacts, e.g. mingw64-gcc'
         required: true
         type: string
+      install_dependencies_arg:
+        description: 'Distribution argument of install-dependencies.sh; empty installs the pacboy list'
+        required: false
+        type: string
+        default: ''
 
 jobs:
   windows-msys2:
@@ -37,8 +42,12 @@ jobs:
         update: true
         install: git
         pacboy: >-
-          toolchain:p cmake:p ninja:p asio:p glew:p icu:p libpng:p
-          SDL2:p SDL2_image:p SDL2_mixer:p SDL2_ttf:p
+          ${{ inputs.install_dependencies_arg == '' && 'toolchain:p cmake:p ninja:p asio:p glew:p icu:p libpng:p
+          SDL2:p SDL2_image:p SDL2_mixer:p SDL2_ttf:p' || '' }}
+    - name: Installing dependencies with install-dependencies.sh
+      if: inputs.install_dependencies_arg != ''
+      shell: msys2 {0}
+      run: ./install-dependencies.sh ${{ inputs.install_dependencies_arg }} --noconfirm --disable-download-timeout
     - name: Compiler
       shell: msys2 {0}
       run: |
