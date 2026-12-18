@@ -3,7 +3,6 @@ on:
   workflow_call:
 
 jobs:
-  # The job id selects the extra packages in .github/scripts/install_deps.sh
   testsuite:
     name: Ubuntu 26.04 x64 g++-16 RelWithDebInfo
     runs-on: ubuntu-26.04
@@ -17,7 +16,11 @@ jobs:
       with:
         fetch-depth: 1
     - name: Installing dependencies
-      run: sh ./.github/scripts/install_deps.sh
+      # Packages of .github/scripts/install_deps.sh for the testsuite job,
+      # with their Ubuntu 26.04 names
+      run: |
+        sudo apt-get update
+        ./install-dependencies.sh debian -y "${CXX}" libwayland-egl1 mesa-utils
     - name: Compile
       run: |
         export CXX="/usr/bin/${CXX}"
