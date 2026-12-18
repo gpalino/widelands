@@ -1,0 +1,57 @@
+name: test - ubuntu 26.04 x64 gcc 16
+on:
+  workflow_call:
+
+jobs:
+  # The job id selects the extra packages in .github/scripts/install_deps.sh
+  testsuite:
+    name: Ubuntu 26.04 x64 g++-16 RelWithDebInfo
+    runs-on: ubuntu-26.04
+    env:
+      SDL_VIDEODRIVER: 'x11'
+      DISPLAY: ':99.0'
+      CXX: 'g++-16'
+    steps:
+    - name: Checkout
+      uses: actions/checkout@v6
+      with:
+        fetch-depth: 1
+    - name: Installing dependencies
+      run: sh ./.github/scripts/install_deps.sh
+    - name: Compile
+      run: |
+        export CXX="/usr/bin/${CXX}"
+        export CC="${CXX/g++/gcc}"
+        "${CXX}" --version
+        mkdir build
+        pushd build
+        cmake .. -DCMAKE_BUILD_TYPE:STRING="RelWithDebInfo" -DOPTION_BUILD_WEBSITE_TOOLS="OFF" -DOPTION_BUILD_TESTS="ON" -DOPTION_ASAN="OFF" -DOPTION_TSAN="OFF" -DOPTION_BUILD_CODECHECK="OFF" -DUSE_FLTO_IF_AVAILABLE="OFF"
+        grep -v REVDETECT-BROKEN VERSION
+        make -k -j$(nproc) VERBOSE=1
+    - name: Make install/uninstall
+      run: |
+        cd build
+        TEST_INSTALL_DIR="${PWD}/test_install"
+        make -j$(nproc) DESTDIR=${TEST_INSTALL_DIR} install
+        make -j$(nproc) DESTDIR=${TEST_INSTALL_DIR} wl_uninstall
+        test ! -d ${TEST_INSTALL_DIR}
+    - name: Start xvfb
+      run: |
+        /sbin/start-stop-daemon --start --pidfile /tmp/custom_xvfb_99.pid --make-pidfile --background --exec /usr/bin/Xvfb -- :99 -screen 0 800x600x24 -ac +extension GLX
+        # wait for start of xvfb:
+        i=0
+        while [ $(( i++ )) -lt 60 ]
+        do
+          sleep 1
+          # glxinfo is installed by .github/scrips/install_deps.sh
+          if glxinfo 2>/dev/null >/dev/null || [ $? -eq 127 ]
+          then  # successful or command not found
+            break
+          fi
+        done
+        sleep 2 # some extra time
+        glxinfo >/dev/null # report error if it still occurs
+    - name: download savegame testcases
+      run: utils/test/download_loadgame_testcases.sh
+    - name: Testsuite
+      run: ./regression_test.py --ignore-error-code

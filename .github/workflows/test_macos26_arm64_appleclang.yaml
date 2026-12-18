@@ -1,0 +1,52 @@
+name: test - macos 26 arm64 apple clang
+on:
+  workflow_call:
+
+jobs:
+  macos:
+    name: macOS 26 arm64 Apple clang RelWithDebInfo
+    runs-on: macos-26
+    env:
+      osname: macOS26_arm64
+      dmg_export: ${{ github.workspace }}/Widelands-${{ github.sha }}-macOS26_arm64-relwithdebinfo-appleclang.dmg
+    steps:
+    - name: Checkout
+      uses: actions/checkout@v6
+      with:
+        fetch-depth: 1
+    - name: Select newest Xcode
+      run: |
+        XCODE="$(ls -d /Applications/Xcode_*.app | grep -viE 'beta|_rc' | sort -V | tail -1)"
+        echo "Selecting $XCODE"
+        sudo xcode-select -s "$XCODE/Contents/Developer"
+        xcrun clang --version
+    - name: Installing dependencies
+      run: |
+        export ICU_ROOT="$(brew --prefix icu4c)"
+        # Suppress warnings about installing formulas instead of casks. Casks would raise another
+        # warning about disabling macos gatekeeper.
+        ./install-dependencies.sh homebrew --formula
+    - name: Building
+      env:
+        # Exports for build_app.sh
+        MATRIX_OS: 26
+        TYPE: relwithdebinfo
+        COMPILER: clang
+      run: |
+        mkdir build_wl
+        cd build_wl/
+        ../utils/macos/build_app.sh "--rel-with-dbg" "--clang" "--no-website" "--no-asan" "--no-tsan" "--no-cross-opt" "--no-codecheck" "--do-tests"
+        grep -v REVDETECT-BROKEN ../build/VERSION
+        DMGPATH="$(pwd)"
+        DMGFILE="$(ls *.dmg)"
+        echo "DMG file is: $DMGPATH/$DMGFILE"
+        mv "$DMGFILE" "${{ env.dmg_export }}"
+    - name: Uploading DMG
+      uses: actions/upload-artifact@v7
+      with:
+        name: Widelands RelWithDebInfo appleclang ${{ env.osname }} DiskImage
+        path: "${{ env.dmg_export }}"
+    - name: download savegame testcases
+      run: utils/test/download_loadgame_testcases.sh
+    - name: Testsuite
+      run: ./regression_test.py --ignore-error-code

@@ -1,0 +1,81 @@
+name: test - windows 2025 x64 msvc 2026
+on:
+  workflow_call:
+
+jobs:
+  windows-msvc:
+    name: Windows 2025 x64 MSVC 2026 RelWithDebInfo
+    runs-on: windows-2025-vs2026
+    env:
+      VCPKG_ROOT: C:\vcpkg
+      VCPKG_TARGET_TRIPLET: x64-windows-static
+      ARTIFACT_NAME: Widelands-${{ github.sha }}-msvc2026-RelWithDebInfo-x64
+
+    steps:
+    - name: Checkout
+      uses: actions/checkout@v6
+      with:
+        fetch-depth: 1
+    - name: Prepare vcpkg
+      id: prepare
+      # Uses the vcpkg version preinstalled on the runner image
+      run: |
+        REF="$(git -C "${VCPKG_ROOT}" rev-parse HEAD)"
+        echo "Using vcpkg at '$REF'"
+        echo "vcpkg_key=vcpkg_cache-${{ hashFiles( 'utils/windows/vcpkg_deps' ) }}-${REF}" >> $GITHUB_OUTPUT
+      shell: bash
+    - name: Restore vcpkg and its artifacts.
+      uses: actions/cache@v4
+      with:
+        # Explicit path here because env is overridden by msvc-dev-cmd
+        path: C:\vcpkg\installed
+        key: |
+          ${{ steps.prepare.outputs.vcpkg_key }}-x64
+    - name: Installing dependencies
+      run: ./install-dependencies.sh vcpkg --triplet=${{ env.VCPKG_TARGET_TRIPLET }}
+      shell: bash
+    - name: Configure MSVC development console
+      uses: ilammy/msvc-dev-cmd@v1
+      with:
+        arch: x64
+    - name: Compiler
+      env:
+        VCPKG_ROOT: C:\vcpkg
+      run: |
+        cl.exe 2>&1 | Select-Object -First 1
+        mkdir $env:GITHUB_WORKSPACE\build
+        cd $env:GITHUB_WORKSPACE\build
+        cmake.exe -G "NMake Makefiles" .. -DVCPKG_TARGET_TRIPLET=${{ env.VCPKG_TARGET_TRIPLET }} -DCMAKE_TOOLCHAIN_FILE="${{ env.VCPKG_ROOT }}/scripts/buildsystems/vcpkg.cmake" -DCMAKE_BUILD_TYPE=RelWithDebInfo -DOPTION_BUILD_WEBSITE_TOOLS=OFF -DOPTION_BUILD_TESTS=ON -DOPTION_ASAN=OFF -DOPTION_TSAN=OFF -DOPTION_BUILD_CODECHECK=OFF -DUSE_FLTO_IF_AVAILABLE=OFF -DOPTION_BUILD_WINSTATIC=ON -DOPTION_USE_GLBINDING=ON -DOPTION_FORCE_EMBEDDED_MINIZIP=ON
+        if ((Select-String -Quiet REVDETECT-BROKEN VERSION)) { exit 1 }
+        nmake
+        if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+        cd src
+        C:\"Program Files"\7-Zip\7z.exe a -tzip ..\..\$env:ARTIFACT_NAME.zip widelands.exe widelands.pdb
+        if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+    - name: Uploading executable
+      uses: actions/upload-artifact@v7
+      with:
+        name: Widelands RelWithDebInfo Windows x64 Binary and PDB (MSVC 2026)
+        path: ${{ github.workspace }}\${{ env.ARTIFACT_NAME }}.zip
+        if-no-files-found: error
+    - name: Install software OpenGL (Mesa llvmpipe)
+      # The runner has no OpenGL driver beyond GDI 1.1; opengl32.dll next to the
+      # executable takes precedence over the system one.
+      env:
+        GH_TOKEN: ${{ github.token }}
+      run: |
+        URL="$(gh release view --repo pal1000/mesa-dist-win --json assets \
+                 --jq '.assets[].url | select(test("release-msvc\\.7z$"))')"
+        echo "Downloading $URL"
+        curl -sSL -o mesa.7z "$URL"
+        "/c/Program Files/7-Zip/7z.exe" x -omesa mesa.7z > /dev/null
+        cp -v mesa/x64/*.dll build/src/
+      shell: bash
+    - name: download savegame testcases
+      run: utils/test/download_loadgame_testcases.sh
+      shell: bash
+    - name: Testsuite
+      env:
+        GALLIUM_DRIVER: llvmpipe
+      run: python ./regression_test.py --ignore-error-code -b build/src/widelands.exe
+      shell: bash

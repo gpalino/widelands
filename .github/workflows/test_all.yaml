@@ -1,0 +1,66 @@
+name: Workflow tests
+concurrency:
+  group: workflow-tests-${{ github.ref }}
+  cancel-in-progress: true
+on:
+  push:
+    branches: [ workflow-tests ]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  ubuntu2604_x64_gcc16:
+    uses: ./.github/workflows/test_ubuntu2604_x64_gcc16.yaml
+
+  windows2025_x64_msvc2026:
+    uses: ./.github/workflows/test_windows2025_x64_msvc2026.yaml
+
+  macos26_arm64_appleclang:
+    uses: ./.github/workflows/test_macos26_arm64_appleclang.yaml
+
+  release:
+    name: Test release
+    if: ${{ always() }}
+    needs: [ubuntu2604_x64_gcc16, windows2025_x64_msvc2026, macos26_arm64_appleclang]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - name: Download artifacts
+        uses: actions/download-artifact@v8
+        continue-on-error: true
+        with:
+          path: artifacts
+      - name: Create release
+        run: |
+          TAG="workflow_test_$(date -u +%Y%m%d)_${GITHUB_SHA::10}"
+          echo "Release: $TAG"
+          {
+            echo "Commit: ${GITHUB_SHA}"
+            echo "Run: ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID} (attempt ${GITHUB_RUN_ATTEMPT})"
+            echo
+            echo "| Configuration | Result |"
+            echo "|---|---|"
+            echo "| ubuntu2604_x64_gcc16 | ${{ needs.ubuntu2604_x64_gcc16.result }} |"
+            echo "| windows2025_x64_msvc2026 | ${{ needs.windows2025_x64_msvc2026.result }} |"
+            echo "| macos26_arm64_appleclang | ${{ needs.macos26_arm64_appleclang.result }} |"
+          } > release_notes
+          cat release_notes
+          # A re-run of the same commit on the same day replaces the earlier release
+          gh release delete "$TAG" --repo "$GITHUB_REPOSITORY" --cleanup-tag --yes || echo "No old release $TAG"
+          # Artifact directory names contain spaces, the file names do not
+          mkdir -p upload artifacts
+          find artifacts -type f -exec mv -v {} upload/ \;
+          shopt -s nullglob
+          FILES=(upload/*)
+          gh release create "$TAG"            \
+            --repo "$GITHUB_REPOSITORY"       \
+            --target "$GITHUB_SHA"            \
+            --prerelease                      \
+            --title "$TAG"                    \
+            --notes-file release_notes        \
+            "${FILES[@]}"
