@@ -35,6 +35,7 @@ jobs:
       with:
         msystem: ${{ inputs.msystem }}
         update: true
+        install: git
         pacboy: >-
           toolchain:p cmake:p ninja:p asio:p glew:p icu:p libpng:p
           SDL2:p SDL2_image:p SDL2_mixer:p SDL2_ttf:p
@@ -42,6 +43,8 @@ jobs:
       shell: msys2 {0}
       run: |
         export CC=${{ inputs.cc }} CXX=${{ inputs.cxx }}
+        # The checkout belongs to another user than the MSYS2 shell
+        git config --global --add safe.directory "$(pwd)"
         "$CXX" --version
         mkdir build
         cd build
