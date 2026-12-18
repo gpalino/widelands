@@ -29,13 +29,19 @@ jobs:
   freebsd152_x64_clang:
     uses: ./.github/workflows/test_freebsd152_x64_clang.yaml
 
-  probe_macos_gl:
-    uses: ./.github/workflows/probe_macos_gl.yaml
+  macos15_arm64_appleclang:
+    uses: ./.github/workflows/test_macos15_arm64_appleclang.yaml
+
+  macos15_x64_appleclang:
+    uses: ./.github/workflows/test_macos15_x64_appleclang.yaml
+
+  xcode27_arm64_appleclang:
+    uses: ./.github/workflows/test_xcode27_arm64_appleclang.yaml
 
   release:
     name: Test release
     if: ${{ always() }}
-    needs: [ubuntu2604_x64_gcc16, windows2025_x64_msvc2026, windows2025_x64_mingw64gcc, windows2025_x64_clang64, macos26_arm64_appleclang, macos26_x64_appleclang, freebsd152_x64_clang]
+    needs: [ubuntu2604_x64_gcc16, windows2025_x64_msvc2026, windows2025_x64_mingw64gcc, windows2025_x64_clang64, macos26_arm64_appleclang, macos26_x64_appleclang, macos15_arm64_appleclang, macos15_x64_appleclang, xcode27_arm64_appleclang, freebsd152_x64_clang]
     runs-on: ubuntu-latest
     permissions:
       contents: write

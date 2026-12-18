@@ -1,0 +1,10 @@
+name: test - xcode 27 arm64 apple clang
+on:
+  workflow_call:
+
+jobs:
+  macos:
+    uses: ./.github/workflows/test_macos_common.yaml
+    with:
+      runner: xcode-27
+      osname: xcode27_arm64

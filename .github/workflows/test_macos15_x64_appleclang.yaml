@@ -1,0 +1,10 @@
+name: test - macos 15 x64 apple clang
+on:
+  workflow_call:
+
+jobs:
+  macos:
+    uses: ./.github/workflows/test_macos_common.yaml
+    with:
+      runner: macos-15-intel
+      osname: macOS15_x64
