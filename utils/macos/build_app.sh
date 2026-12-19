@@ -157,10 +157,13 @@ EOF
 }
 
 function BuildWidelands() {
-   PREFIX_PATH=$(brew --prefix)
-   # TODO(tothxa): I don't think this is actually needed, as brew isn't used in this script
-   eval "$($PREFIX_PATH/bin/brew shellenv)"
-   export CMAKE_PREFIX_PATH="${PREFIX_PATH}/opt/icu4c"
+   # A CMAKE_PREFIX_PATH from the caller selects another package manager (e.g. MacPorts)
+   if [ -z "$CMAKE_PREFIX_PATH" ]; then
+      PREFIX_PATH=$(brew --prefix)
+      # TODO(tothxa): I don't think this is actually needed, as brew isn't used in this script
+      eval "$($PREFIX_PATH/bin/brew shellenv)"
+      export CMAKE_PREFIX_PATH="${PREFIX_PATH}/opt/icu4c"
+   fi
 
    echo "FIXED ICU Issue $CMAKE_PREFIX_PATH"
 
