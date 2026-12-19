@@ -34,7 +34,10 @@ jobs:
           grep -v REVDETECT-BROKEN VERSION
           ninja
           cd ..
-          Xvfb :99 -screen 0 800x600x24 -ac +extension GLX &
+          # A background process that keeps the ssh session's output open stalls the step
+          Xvfb :99 -screen 0 800x600x24 -ac +extension GLX </dev/null >/tmp/xvfb.log 2>&1 &
+          XVFB_PID=$!
+          trap 'kill $XVFB_PID' EXIT
           sleep 5
           export DISPLAY=:99.0 SDL_VIDEODRIVER=x11
           glxinfo -B
