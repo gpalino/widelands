@@ -1,0 +1,47 @@
+name: test - openbsd 8.0 x64 clang
+on:
+  workflow_call:
+
+jobs:
+  openbsd:
+    name: OpenBSD 8.0 x64 clang RelWithDebInfo
+    runs-on: ubuntu-latest
+    steps:
+    - name: Checkout
+      uses: actions/checkout@v6
+      with:
+        fetch-depth: 1
+    - name: Build and test in OpenBSD VM
+      uses: vmactions/openbsd-vm@v1
+      with:
+        release: "8.0"
+        mem: 12288
+        sync: rsync
+        copyback: false
+        prepare: |
+          pkg_add -I bash curl git cmake ninja python%3 asio glew png icu4c gettext-tools \
+            sdl2 sdl2-image sdl2-mixer sdl2-ttf
+        run: |
+          set -e
+          uname -a
+          cc --version
+          # The default data size limit is too small for compiling and linking
+          ulimit -d "$(ulimit -H -d)"
+          # The synced checkout belongs to another user than the VM shell
+          git config --global --add safe.directory "$(pwd)"
+          git log --oneline -1
+          mkdir build
+          cd build
+          cmake .. -G Ninja -DCMAKE_BUILD_TYPE:STRING="RelWithDebInfo" -DOPTION_BUILD_WEBSITE_TOOLS="OFF" -DOPTION_BUILD_TESTS="ON" -DOPTION_ASAN="OFF" -DOPTION_TSAN="OFF" -DOPTION_BUILD_CODECHECK="OFF" -DUSE_FLTO_IF_AVAILABLE="OFF" -DOPTION_FORCE_EMBEDDED_MINIZIP="ON" -DCMAKE_JOB_POOLS="linking=1" -DCMAKE_JOB_POOL_LINK=linking
+          grep -v REVDETECT-BROKEN VERSION
+          ninja
+          cd ..
+          # A background process that keeps the ssh session's output open stalls the step
+          Xvfb :99 -screen 0 800x600x24 -ac +extension GLX </dev/null >/tmp/xvfb.log 2>&1 &
+          XVFB_PID=$!
+          trap 'kill $XVFB_PID' EXIT
+          sleep 5
+          export DISPLAY=:99.0 SDL_VIDEODRIVER=x11
+          glxinfo -B || true
+          utils/test/download_loadgame_testcases.sh
+          python3 ./regression_test.py --ignore-error-code -b build/src/widelands

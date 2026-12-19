@@ -1,0 +1,47 @@
+name: test - netbsd 11.1 x64 gcc
+on:
+  workflow_call:
+
+jobs:
+  netbsd:
+    name: NetBSD 11.1 x64 gcc RelWithDebInfo
+    runs-on: ubuntu-latest
+    steps:
+    - name: Checkout
+      uses: actions/checkout@v6
+      with:
+        fetch-depth: 1
+    - name: Build and test in NetBSD VM
+      uses: vmactions/netbsd-vm@v1
+      with:
+        release: "11.1"
+        mem: 12288
+        sync: rsync
+        copyback: false
+        prepare: |
+          /usr/sbin/pkg_add pkgin || true
+          pkgin -y install bash curl git cmake ninja-build python313 asio glew icu png gettext-tools \
+            SDL2 SDL2_image SDL2_mixer SDL2_ttf
+        run: |
+          set -e
+          export PATH="/usr/pkg/bin:/usr/pkg/sbin:/usr/X11R7/bin:/sbin:/usr/sbin:$PATH"
+          uname -a
+          c++ --version
+          # The synced checkout belongs to another user than the VM shell
+          git config --global --add safe.directory "$(pwd)"
+          git log --oneline -1
+          mkdir build
+          cd build
+          cmake .. -G Ninja -DCMAKE_BUILD_TYPE:STRING="RelWithDebInfo" -DOPTION_BUILD_WEBSITE_TOOLS="OFF" -DOPTION_BUILD_TESTS="ON" -DOPTION_ASAN="OFF" -DOPTION_TSAN="OFF" -DOPTION_BUILD_CODECHECK="OFF" -DUSE_FLTO_IF_AVAILABLE="OFF" -DOPTION_FORCE_EMBEDDED_MINIZIP="ON" -DCMAKE_PREFIX_PATH="/usr/pkg;/usr/X11R7" -DCMAKE_JOB_POOLS="linking=1" -DCMAKE_JOB_POOL_LINK=linking
+          grep -v REVDETECT-BROKEN VERSION
+          ninja
+          cd ..
+          # A background process that keeps the ssh session's output open stalls the step
+          Xvfb :99 -screen 0 800x600x24 -ac +extension GLX </dev/null >/tmp/xvfb.log 2>&1 &
+          XVFB_PID=$!
+          trap 'kill $XVFB_PID' EXIT
+          sleep 5
+          export DISPLAY=:99.0 SDL_VIDEODRIVER=x11
+          glxinfo -B || true
+          utils/test/download_loadgame_testcases.sh
+          python3.13 ./regression_test.py --ignore-error-code -b build/src/widelands
