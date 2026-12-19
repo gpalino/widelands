@@ -48,7 +48,8 @@ jobs:
           python3 ./regression_test.py --ignore-error-code -b build/src/widelands || rc=$?
           # The crash handler prints no backtrace on OpenBSD, and the tribe loading crash is
           # random: repeat the tribe tests under egdb for up to 20 minutes, whatever the result
-          pkg_add -I egdb
+          pkg_add -I gdb
+          command -v egdb
           END=$(( $(date +%s) + 1200 ))
           i=0
           while [ "$(date +%s)" -lt "$END" ]; do
