@@ -1,0 +1,10 @@
+name: test - macos 26 x64 apple clang macports
+on:
+  workflow_call:
+
+jobs:
+  macos:
+    uses: ./.github/workflows/test_macos_macports_common.yaml
+    with:
+      runner: macos-26-intel
+      osname: macOS26_x64
