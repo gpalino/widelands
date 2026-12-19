@@ -247,6 +247,14 @@ public:
 	void add_message(Message msg);
 
 private:
+	/*
+	 * Copies the message at the 1-based index out of the queue, removing it if requested.
+	 * Lua errors are raised with longjmp, which skips destructors, so this must not be
+	 * called while holding mutex_.
+	 */
+	Message take_message(lua_State* L, bool remove);
+	void push_message(lua_State* L, const Message& msg) const;
+
 	MutexLock::ID mutex_{MutexLock::create_custom_mutex()};
 	const Widelands::EditorGameBase* egbase_{nullptr};
 	std::unique_ptr<LuaNotifications::Wrapper> impl_;

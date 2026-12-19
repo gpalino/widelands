@@ -2150,16 +2150,68 @@ int LuaSubscriber::get_size(lua_State* L) {
       :see also: :meth:`pop`
 */
 int LuaSubscriber::get(lua_State* L) {
+	push_message(L, take_message(L, false));
+	return 1;
+}
+
+/* RST
+   .. method:: pop(index)
+
+      Get the notification at the specified index in the queue,
+      and remove the notification from the queue.
+      The newest notification has index :attr:`size`
+      and the oldest notification has index :const:`1`.
+
+      :arg index: queue index to query
+      :type index: :class:`integer`
+
+      :returns: :const:`table`
+
+      :see also: :meth:`get`
+*/
+int LuaSubscriber::pop(lua_State* L) {
+	push_message(L, take_message(L, true));
+	return 1;
+}
+
+/* RST
+   .. method:: clear()
+
+      Delete all notifications from the queue.
+*/
+int LuaSubscriber::clear(lua_State* /*L*/) {
 	MutexLock m(mutex_);
+	queue_.clear();
+	return 0;
+}
 
+/*
+ ==========================================================
+ C METHODS
+ ==========================================================
+ */
+
+LuaSubscriber::Message LuaSubscriber::take_message(lua_State* L, const bool remove) {
 	const uint32_t index = luaL_checkuint32(L, 2);
-	if (index < 1 || index > queue_.size()) {
-		report_error(L, "Index %u out of bounds for queue size %u", index,
-		             static_cast<unsigned>(queue_.size()));
+	size_t size;
+	{
+		MutexLock m(mutex_);
+		size = queue_.size();
+		if (index >= 1 && index <= size) {
+			Message msg = queue_.at(index - 1);
+			if (remove) {
+				queue_.erase(queue_.begin() + (index - 1));
+			}
+			return msg;
+		}
 	}
+	report_error(
+	   L, "Index %u out of bounds for queue size %u", index, static_cast<unsigned>(size));
+}
 
+void LuaSubscriber::push_message(lua_State* L, const Message& msg) const {
 	lua_newtable(L);
-	for (const auto& pair : queue_.at(index - 1)) {
+	for (const auto& pair : msg) {
 		lua_pushstring(L, pair.first.c_str());
 
 		switch (pair.second.type) {
@@ -2181,49 +2233,7 @@ int LuaSubscriber::get(lua_State* L) {
 
 		lua_settable(L, -3);
 	}
-
-	return 1;
 }
-
-/* RST
-   .. method:: pop(index)
-
-      Get the notification at the specified index in the queue,
-      and remove the notification from the queue.
-      The newest notification has index :attr:`size`
-      and the oldest notification has index :const:`1`.
-
-      :arg index: queue index to query
-      :type index: :class:`integer`
-
-      :returns: :const:`table`
-
-      :see also: :meth:`get`
-*/
-int LuaSubscriber::pop(lua_State* L) {
-	MutexLock m(mutex_);
-	const uint32_t index = luaL_checkuint32(L, 2);
-	const int retval = get(L);
-	queue_.erase(queue_.begin() + (index - 1));
-	return retval;
-}
-
-/* RST
-   .. method:: clear()
-
-      Delete all notifications from the queue.
-*/
-int LuaSubscriber::clear(lua_State* /*L*/) {
-	MutexLock m(mutex_);
-	queue_.clear();
-	return 0;
-}
-
-/*
- ==========================================================
- C METHODS
- ==========================================================
- */
 
 void LuaSubscriber::add_message(Message msg) {
 	MutexLock m(mutex_);
