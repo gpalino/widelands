@@ -18,7 +18,6 @@
 
 #include "base/log.h"
 
-#include <cassert>
 #include <cstdarg>
 #ifdef _WIN32
 #include <cstdio>
@@ -174,7 +173,6 @@ static const char* to_string(const LogType& type) {
 
 void do_log(const LogType type, const Time& gametime, const char* const fmt, ...) {
 	MutexLock m(MutexLock::ID::kLog);
-	assert(logger != nullptr);
 
 	// message type and timestamp
 	char buffer_prefix[256];
@@ -201,6 +199,11 @@ void do_log(const LogType type, const Time& gametime, const char* const fmt, ...
 	split(vec, buffer, {'\n'});
 	for (std::string& str : vec) {
 		if (str.find_first_not_of(' ') == std::string::npos) {
+			continue;
+		}
+		if (logger == nullptr) {
+			// The Windows logger only exists once the home directory is known
+			std::cout << buffer_prefix << str << std::endl;
 			continue;
 		}
 		logger->log_cstring(buffer_prefix);
