@@ -15,6 +15,9 @@ jobs:
   macos-macports:
     name: ${{ inputs.osname }} Apple clang MacPorts RelWithDebInfo
     runs-on: ${{ inputs.runner }}
+    env:
+      osname: ${{ inputs.osname }}
+      dmg_export: ${{ github.workspace }}/Widelands-${{ github.sha }}-${{ inputs.osname }}-relwithdebinfo-appleclang.dmg
     steps:
     - name: Checkout
       uses: actions/checkout@v6
@@ -45,13 +48,31 @@ jobs:
       run: |
         sudo port -N selfupdate
         sudo port -N install cmake ninja pkgconfig asio glew libpng icu gettext \
-          libsdl2 libsdl2_image libsdl2_mixer libsdl2_ttf
+          libsdl2 libsdl2_image libsdl2_mixer libsdl2_ttf dylibbundler
     - name: Building
+      env:
+        # Exports for build_app.sh
+        MATRIX_OS: ${{ inputs.osname }}
+        TYPE: relwithdebinfo
+        COMPILER: clang
+        CMAKE_PREFIX_PATH: /opt/local
       run: |
+        mkdir build_wl
+        cd build_wl/
         # Homebrew in /usr/local must not mix its libraries into the MacPorts build
-        ./compile.sh --rel-with-dbg --clang --no-website --no-asan --no-tsan --no-cross-opt --no-codecheck --do-tests \
+        ../utils/macos/build_app.sh --rel-with-dbg --clang --no-website --no-asan --no-tsan --no-cross-opt --no-codecheck --do-tests \
           -DCMAKE_PREFIX_PATH=/opt/local -DCMAKE_IGNORE_PREFIX_PATH=/usr/local -DOPTION_FORCE_EMBEDDED_MINIZIP=ON
-        grep -v REVDETECT-BROKEN build/VERSION
+        grep -v REVDETECT-BROKEN ../build/VERSION
+        DMGFILE="$(ls *.dmg)"
+        echo "DMG file is: $(pwd)/$DMGFILE"
+        mv "$DMGFILE" "${{ env.dmg_export }}"
+        # The bundle must not reference libraries outside itself
+        ! otool -L WidelandsRelease/Widelands.app/Contents/MacOS/widelands | grep -E "/opt/local|/usr/local"
+    - name: Uploading DMG
+      uses: actions/upload-artifact@v7
+      with:
+        name: Widelands RelWithDebInfo appleclang ${{ env.osname }} DiskImage
+        path: "${{ env.dmg_export }}"
     - name: download savegame testcases
       run: utils/test/download_loadgame_testcases.sh
     - name: Testsuite
