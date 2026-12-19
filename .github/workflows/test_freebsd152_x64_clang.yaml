@@ -42,4 +42,15 @@ jobs:
           export DISPLAY=:99.0 SDL_VIDEODRIVER=x11
           glxinfo -B
           utils/test/download_loadgame_testcases.sh
-          python3 ./regression_test.py --ignore-error-code -b build/src/widelands
+          rc=0
+          python3 ./regression_test.py --ignore-error-code -b build/src/widelands || rc=$?
+          if [ "$rc" -ne 0 ]; then
+            # The crash handler cannot unwind through FreeBSD's signal trampoline
+            mkdir -p /tmp/wl_lldb_home
+            lldb --batch -o run -o "bt all" -o "disassemble --pc" -- \
+              build/src/widelands --verbose --datadir="$(pwd)/data" --datadir_for_testing=. \
+              --homedir=/tmp/wl_lldb_home --nosound --fail-on-lua-error --fail-on-errors \
+              --language=en --scenario=test/maps/plain.wmf \
+              --script=test/maps/plain.wmf/scripting/test_notifications.lua 2>&1 | tail -150 || true
+          fi
+          exit "$rc"
