@@ -46,24 +46,27 @@ jobs:
           utils/test/download_loadgame_testcases.sh
           rc=0
           python3 ./regression_test.py --ignore-error-code -b build/src/widelands || rc=$?
-          if [ "$rc" -ne 0 ]; then
-            # The crash handler prints no backtrace on OpenBSD; the tribe loading crash is random
-            pkg_add -I egdb
-            for i in $(jot 40); do
-              for t in test/maps/all_tribes.wmf/scripting/test_*.lua; do
-                rm -rf /tmp/wl_gdb_home
-                egdb -batch -ex run -ex "info threads" -ex "thread apply all bt" --args \
-                    build/src/widelands --verbose --datadir="$(pwd)/data" --datadir_for_testing=. \
-                    --homedir=/tmp/wl_gdb_home --nosound --fail-on-lua-error --fail-on-errors \
-                    --language=en --scenario=test/maps/all_tribes.wmf --script="$t" \
-                    >/tmp/gdb.log 2>&1 || true
-                if grep -q "received signal" /tmp/gdb.log; then
-                  echo "Crash in attempt $i, $t"
-                  sed -n '/received signal/,$p' /tmp/gdb.log | head -400
-                  exit "$rc"
-                fi
-              done
+          # The crash handler prints no backtrace on OpenBSD, and the tribe loading crash is
+          # random: repeat the tribe tests under egdb for up to 20 minutes, whatever the result
+          pkg_add -I egdb
+          END=$(( $(date +%s) + 1200 ))
+          i=0
+          while [ "$(date +%s)" -lt "$END" ]; do
+            i=$((i + 1))
+            for t in test/maps/all_tribes.wmf/scripting/test_*.lua; do
+              rm -rf /tmp/wl_gdb_home
+              egdb -batch -ex run -ex "info threads" -ex "thread apply all bt" --args \
+                  build/src/widelands --verbose --datadir="$(pwd)/data" --datadir_for_testing=. \
+                  --homedir=/tmp/wl_gdb_home --nosound --fail-on-lua-error --fail-on-errors \
+                  --language=en --scenario=test/maps/all_tribes.wmf --script="$t" \
+                  >/tmp/gdb.log 2>&1 || true
+              if grep -q "received signal" /tmp/gdb.log; then
+                echo "Crash in round $i, $t"
+                grep -E "FATAL|ERROR" /tmp/gdb.log | head -20
+                sed -n '/received signal/,$p' /tmp/gdb.log | head -400
+                exit "$rc"
+              fi
             done
-            echo "No crash reproduced under egdb"
-          fi
+          done
+          echo "No crash reproduced under egdb in $i rounds"
           exit "$rc"
