@@ -74,7 +74,6 @@ jobs:
           find artifacts -type f -exec mv -v {} upload/ \;
           shopt -s nullglob
           FILES=(upload/*)
-          # Creating the release together with assets (a draft first) is refused with HTTP 403
           gh release create "$TAG"            \
             --repo "$GITHUB_REPOSITORY"       \
             --target "$GITHUB_SHA"            \
