@@ -47,27 +47,39 @@ jobs:
           rc=0
           python3 ./regression_test.py --ignore-error-code -b build/src/widelands || rc=$?
           # The crash handler prints no backtrace on OpenBSD, and the tribe loading crash is
-          # random: repeat the tribe tests under egdb for up to 20 minutes, whatever the result
+          # random and needs parallel load: repeat the tribe tests in 4 parallel egdb loops for
+          # up to 20 minutes, whatever the result
           pkg_add -I gdb
           command -v egdb
           END=$(( $(date +%s) + 1200 ))
-          i=0
-          while [ "$(date +%s)" -lt "$END" ]; do
-            i=$((i + 1))
-            for t in test/maps/all_tribes.wmf/scripting/test_*.lua; do
-              rm -rf /tmp/wl_gdb_home
-              egdb -batch -ex run -ex "info threads" -ex "thread apply all bt" --args \
-                  build/src/widelands --verbose --datadir="$(pwd)/data" --datadir_for_testing=. \
-                  --homedir=/tmp/wl_gdb_home --nosound --fail-on-lua-error --fail-on-errors \
-                  --language=en --scenario=test/maps/all_tribes.wmf --script="$t" \
-                  >/tmp/gdb.log 2>&1 || true
-              if grep -q "received signal" /tmp/gdb.log; then
-                echo "Crash in round $i, $t"
-                grep -E "FATAL|ERROR" /tmp/gdb.log | head -20
-                sed -n '/received signal/,$p' /tmp/gdb.log | head -400
-                exit "$rc"
-              fi
-            done
+          rm -f /tmp/gdb_crash_*
+          for w in 1 2 3 4; do
+            (
+              i=0
+              while [ "$(date +%s)" -lt "$END" ] && ! ls /tmp/gdb_crash_* >/dev/null 2>&1; do
+                i=$((i + 1))
+                for t in test/maps/all_tribes.wmf/scripting/test_*.lua; do
+                  rm -rf "/tmp/wl_gdb_home_$w"
+                  egdb -batch -ex run -ex "info threads" -ex "thread apply all bt" --args \
+                      build/src/widelands --verbose --datadir="$(pwd)/data" --datadir_for_testing=. \
+                      --homedir="/tmp/wl_gdb_home_$w" --nosound --fail-on-lua-error --fail-on-errors \
+                      --language=en --scenario=test/maps/all_tribes.wmf --script="$t" \
+                      >"/tmp/gdb_$w.log" 2>&1 </dev/null || true
+                  if grep -q "received signal" "/tmp/gdb_$w.log"; then
+                    { echo "Crash in loop $w, round $i, $t"; cat "/tmp/gdb_$w.log"; } > "/tmp/gdb_crash_$w"
+                    break 2
+                  fi
+                done
+              done
+              echo "egdb loop $w: $i rounds"
+            ) &
           done
-          echo "No crash reproduced under egdb in $i rounds"
+          wait
+          for f in /tmp/gdb_crash_*; do
+            [ -f "$f" ] || continue
+            head -1 "$f"
+            grep -E "FATAL|ERROR" "$f" | head -20
+            sed -n '/received signal/,$p' "$f" | head -400
+            break
+          done
           exit "$rc"
