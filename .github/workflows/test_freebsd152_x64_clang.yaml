@@ -47,7 +47,7 @@ jobs:
           if [ "$rc" -ne 0 ]; then
             # The crash handler cannot unwind through FreeBSD's signal trampoline
             mkdir -p /tmp/wl_lldb_home
-            lldb --batch -o run -k "bt all" -k "frame select --relative 0" -- \
+            lldb --batch -o run -k "bt all" -k "frame select 4" -k "p *__loc" -- \
               build/src/widelands --verbose --datadir="$(pwd)/data" --datadir_for_testing=. \
               --homedir=/tmp/wl_lldb_home --nosound --fail-on-lua-error --fail-on-errors \
               --language=en --scenario=test/maps/plain.wmf \
