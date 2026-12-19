@@ -20,6 +20,10 @@ jobs:
         copyback: false
         prepare: |
           /usr/sbin/pkg_add pkgin || true
+          # The VM image has no X11 sets: GL headers and libraries, Xvfb
+          for set in xbase xcomp xfont xserver; do
+            ftp -o - "https://cdn.netbsd.org/pub/NetBSD/NetBSD-$(uname -r)/$(uname -m)/binary/sets/$set.tar.xz" | tar -xJpf - -C /
+          done
           pkgin -y install bash curl git cmake ninja-build python313 asio glew icu png gettext-tools \
             SDL2 SDL2_image SDL2_mixer SDL2_ttf
         run: |
