@@ -502,9 +502,11 @@ void InfoPanel::think() {
 	while ((message_queue_ != nullptr) &&
 	       *last_message_id_ != message_queue_->current_message_id()) {
 		*last_message_id_ = Widelands::MessageId(last_message_id_->value() + 1);
-		if (message_queue_->count(last_message_id_->value()) != 0u) {
-			push_message(
-			   new MessagePreview(this, (*message_queue_)[*last_message_id_], *last_message_id_));
+		// The logic thread may delete the message at any time
+		MutexLock m(MutexLock::ID::kMessages);
+		if (const Widelands::Message* message = (*message_queue_)[*last_message_id_];
+		    message != nullptr) {
+			push_message(new MessagePreview(this, message, *last_message_id_));
 		}
 	}
 
