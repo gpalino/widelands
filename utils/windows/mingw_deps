@@ -7,7 +7,7 @@ toolchain:  libwinpthread-git gcc-libs zstd zlib binutils headers-git crt-git gm
 cmake:      c-ares brotli libunistring libidn2 libpsl libtasn1 p11-kit ca-certificates libssh2 nghttp2 curl jsoncpp libb2 lz4 libarchive libuv ninja rhash
 asio:
 SDL2_ttf:
-SDL2_mixer:
+SDL2_mixer: x86_64!wavpack x86_64!opusfile
 SDL2_image:
 glew:
 icu:
