@@ -53,6 +53,7 @@ jobs:
           command -v egdb
           END=$(( $(date +%s) + 1200 ))
           rm -f /tmp/gdb_crash_*
+          LOOPS=""
           for w in 1 2 3 4; do
             (
               i=0
@@ -73,8 +74,10 @@ jobs:
               done
               echo "egdb loop $w: $i rounds"
             ) &
+            LOOPS="$LOOPS $!"
           done
-          wait
+          # A bare wait would also wait for Xvfb
+          for pid in $LOOPS; do wait "$pid"; done
           for f in /tmp/gdb_crash_*; do
             [ -f "$f" ] || continue
             head -1 "$f"
