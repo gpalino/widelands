@@ -73,6 +73,14 @@ jobs:
             jq -r 'to_entries[] | "| \(.key) | \(.value.result) |"' <<< "$NEEDS"
           } > release_notes
           cat release_notes
+          # GITHUB_TOKEN may not create a tag on a commit whose workflow files differ from the
+          # branch tip (HTTP 403): a newer push has overtaken this run, and its run releases
+          CHANGED="$(gh api "repos/${GITHUB_REPOSITORY}/compare/${GITHUB_SHA}...${GITHUB_REF_NAME}" \
+            --jq '[.files[]?.filename | select(startswith(".github/workflows/"))] | length')"
+          if [ "$CHANGED" != 0 ]; then
+            echo "::warning::No release: ${GITHUB_REF_NAME} has moved on with workflow changes ($CHANGED files)"
+            exit 0
+          fi
           # A re-run of the same commit on the same day replaces the earlier release
           gh release delete "$TAG" --repo "$GITHUB_REPOSITORY" --cleanup-tag --yes || echo "No old release $TAG"
           # Artifact directory names contain spaces, the file names do not
