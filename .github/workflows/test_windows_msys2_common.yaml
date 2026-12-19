@@ -88,5 +88,7 @@ jobs:
     - name: Testsuite
       env:
         GALLIUM_DRIVER: llvmpipe
+        # Widelands logs are UTF-8, the Windows default code page is not
+        PYTHONUTF8: 1
       run: python ./regression_test.py --ignore-error-code -b build/src/widelands.exe
       shell: bash
