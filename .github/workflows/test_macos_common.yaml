@@ -67,9 +67,10 @@ jobs:
         rc=0
         ./regression_test.py --ignore-error-code 2>&1 | tee regression.log || rc=$?
         # The crash handler prints symbol + offset only: resolve the frames to source lines
+        nm ./widelands > widelands.nm
         { grep -E '^[0-9]+ +widelands +0x[0-9a-f]+ [^ ]+ \+ [0-9]+$' regression.log || true; } | sort -u | \
           while read -r _ _ _ sym _ off; do
-            base="$(nm ./widelands | awk -v s="_$sym" '$3 == s { print $1; exit }')"
+            base="$(awk -v s="_$sym" '$3 == s { print $1; exit }' widelands.nm)"
             [ -n "$base" ] || continue
             printf '%s + %s -> ' "$sym" "$off"
             atos -o ./widelands "0x$(printf '%x' $((0x$base + off)))" || true
