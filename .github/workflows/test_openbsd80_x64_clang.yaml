@@ -36,6 +36,9 @@ jobs:
           grep -v REVDETECT-BROKEN VERSION
           ninja
           cd ..
+          # llvmpipe's rasterizer threads crash at random (SIGSEGV in pthread_mutex_unlock in a
+          # llvmpipe-N thread); rasterize on the calling thread instead
+          export LP_NUM_THREADS=0
           # A background process that keeps the ssh session's output open stalls the step
           Xvfb :99 -screen 0 800x600x24 -ac +extension GLX </dev/null >/tmp/xvfb.log 2>&1 &
           XVFB_PID=$!

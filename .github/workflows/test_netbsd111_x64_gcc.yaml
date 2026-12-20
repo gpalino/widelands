@@ -41,8 +41,9 @@ jobs:
           ninja
           cd ..
           # Base LLVM 13 aborts on AVX2 gathers in llvmpipe's shaders on some runner CPUs
-          # ("incomplete machine model"); 128-bit vectors avoid them
-          export LP_NATIVE_VECTOR_WIDTH=128
+          # ("incomplete machine model"), and Mesa 21.3 cannot turn AVX2 off: use softpipe,
+          # which needs no LLVM
+          export GALLIUM_DRIVER=softpipe
           # A background process that keeps the ssh session's output open stalls the step
           Xvfb :99 -screen 0 800x600x24 -ac +extension GLX </dev/null >/tmp/xvfb.log 2>&1 &
           XVFB_PID=$!
