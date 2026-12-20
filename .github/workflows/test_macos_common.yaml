@@ -25,7 +25,7 @@ jobs:
         fetch-depth: 1
     - name: Select newest Xcode
       run: |
-        XCODE="$(ls -d /Applications/Xcode_*.app 2>/dev/null | grep -viE 'beta|_rc' | sort -V | tail -1 || true)"
+        XCODE="$(ls -d /Applications/Xcode_*.app 2>/dev/null | grep -viE 'beta|_rc|release_candidate' | sort -V | tail -1 || true)"
         if [ -n "$XCODE" ]; then
           echo "Selecting $XCODE"
           sudo xcode-select -s "$XCODE/Contents/Developer"
