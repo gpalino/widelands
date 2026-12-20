@@ -47,8 +47,7 @@ jobs:
     - name: Installing dependencies
       run: |
         sudo port -N selfupdate
-        sudo port -N install cmake ninja pkgconfig asio glew libpng icu gettext \
-          libsdl2 libsdl2_image libsdl2_mixer libsdl2_ttf dylibbundler
+        ./install-dependencies.sh macports
     - name: Building
       env:
         # Exports for build_app.sh
