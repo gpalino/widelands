@@ -493,8 +493,13 @@ void InfoPanel::think() {
 		const uint32_t gametime = iplayer_->game().get_gametime().get();
 		const Time oldest_to_show(
 		   gametime > kMessagePreviewMaxLifetime ? gametime - kMessagePreviewMaxLifetime : 0u);
-		while (last_message_id_->value() > 0 &&
-		       (*message_queue_)[*last_message_id_]->sent() > oldest_to_show) {
+		// Deleted messages leave gaps in the ids
+		MutexLock m(MutexLock::ID::kMessages);
+		while (last_message_id_->value() > 0) {
+			const Widelands::Message* message = (*message_queue_)[*last_message_id_];
+			if (message != nullptr && message->sent() <= oldest_to_show) {
+				break;
+			}
 			*last_message_id_ = Widelands::MessageId(last_message_id_->value() - 1);
 		}
 	}
