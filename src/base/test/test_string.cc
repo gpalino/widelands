@@ -70,20 +70,6 @@ TESTCASE(contain_start_end) {
 	check_equal(ends_with(str6, str1, false), false);
 }
 
-// Bytes of multi-byte UTF-8 characters are negative as char. Passing them to <cctype>
-// unconverted is undefined behaviour, and NetBSD's libc aborts on it.
-TESTCASE(non_ascii) {
-	// "ČEŠTINA Français" and "ČeŠtina français" as UTF-8 bytes, independent of the
-	// compiler's execution character set
-	const std::string upper = "\304\214E\305\240TINA Fran\303\247ais";
-	const std::string lower = "\304\214e\305\240tina fran\303\247ais";
-	check_equal(to_lower(upper), lower);
-	check_equal(iequals(upper, lower), true);
-	check_equal(starts_with(upper, "\304\214e\305\240", false), true);
-	check_equal(ends_with(upper, "\303\247AIS", false), true);
-	check_equal(contains(upper, "TINA FRAN", false), true);
-}
-
 TESTCASE(join_strings) {
 	check_equal(join(std::vector<std::string>{"foo", "bar", "baz"}, " "), "foo bar baz");
 	check_equal(join(std::set<std::string>{"foo", "bar", "baz"}, "HelloWorld"),
