@@ -1,0 +1,71 @@
+name: build - macos (macports)
+on:
+  workflow_call:
+
+jobs:
+  macos:
+    strategy:
+      fail-fast: false
+      matrix:
+        config: [debug, release]
+        compiler: [clang]
+        osver: [15, 26]
+        arch: [x86]
+        # Check https://github.com/actions/runner-images#available-images
+    name: macOS${{ matrix.osver }}_${{ matrix.arch }} ${{ matrix.config }}
+    # ${{ matrix.compiler }}
+    runs-on: macos-${{ matrix.osver }}-intel
+    env:
+      osname: macOS${{ matrix.osver }}_${{ matrix.arch }}
+      dmg_export: ${{ github.workspace }}/Widelands-${{ github.sha }}-macOS${{ matrix.osver }}_${{ matrix.arch }}-${{ matrix.config }}-${{ matrix.compiler }}.dmg
+    steps:
+    - name: Checkout
+      uses: actions/checkout@v6
+      with:
+        fetch-depth: 1
+    - name: Installing MacPorts
+      env:
+        GH_TOKEN: ${{ github.token }}
+      run: |
+        # Homebrew no longer provides bottles for Intel macOS, MacPorts still has binary archives
+        MACOS_MAJOR="$(sw_vers -productVersion | cut -d . -f 1)"
+        gh release download --repo macports/macports-base --pattern "MacPorts-*-${MACOS_MAJOR}-*.pkg"
+        sudo installer -pkg MacPorts-*.pkg -target /
+        rm MacPorts-*.pkg
+        echo "/opt/local/sbin" >> "$GITHUB_PATH"
+        echo "/opt/local/bin" >> "$GITHUB_PATH"
+    - name: Installing dependencies
+      run: |
+        sudo port -N selfupdate
+        ./install-dependencies.sh macports
+    - name: Building
+      env:
+        # Exports for build_app.sh
+        MATRIX_OS: ${{ matrix.osver }}
+        TYPE: ${{ matrix.config }}
+        COMPILER: ${{ matrix.compiler }}
+        CMAKE_PREFIX_PATH: /opt/local
+      run: |
+        # Building even the debug builds without asan is a temporary workaround for https://github.com/libsdl-org/sdl2-compat/issues/610
+        mkdir build_wl
+        cd build_wl/
+        # Keep the runner's Homebrew in /usr/local out of the build. pkg-config is not
+        # covered by CMAKE_IGNORE_PREFIX_PATH, hence the embedded minizip.
+        ../utils/macos/build_app.sh "--${{ matrix.config }}" "--${{ matrix.compiler }}" "--no-website" "--no-asan" \
+          -DCMAKE_IGNORE_PREFIX_PATH=/usr/local -DOPTION_FORCE_EMBEDDED_MINIZIP=ON
+        grep -v REVDETECT-BROKEN ../build/VERSION
+        # The app bundle must not depend on libraries outside of it
+        if otool -L WidelandsRelease/Widelands.app/Contents/MacOS/widelands | grep -E '/opt/local|/usr/local'; then
+          echo "::error::The app bundle links libraries outside of it"
+          exit 1
+        fi
+        DMGPATH="$(pwd)"
+        DMGFILE="$(ls *.dmg)"
+        echo "DMG file is: $DMGPATH/$DMGFILE"
+        mv "$DMGFILE" "${{ env.dmg_export }}"
+
+    - name: Uploading DMG
+      uses: actions/upload-artifact@v7
+      with:
+        name: Widelands ${{ matrix.config }} ${{ matrix.compiler }} ${{ env.osname }} DiskImage
+        path: "${{ env.dmg_export }}"
