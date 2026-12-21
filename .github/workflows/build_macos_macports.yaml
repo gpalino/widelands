@@ -46,12 +46,11 @@ jobs:
         COMPILER: ${{ matrix.compiler }}
         CMAKE_PREFIX_PATH: /opt/local
       run: |
-        # Building even the debug builds without asan is a temporary workaround for https://github.com/libsdl-org/sdl2-compat/issues/610
         mkdir build_wl
         cd build_wl/
         # Keep the runner's Homebrew in /usr/local out of the build. pkg-config is not
         # covered by CMAKE_IGNORE_PREFIX_PATH, hence the embedded minizip.
-        ../utils/macos/build_app.sh "--${{ matrix.config }}" "--${{ matrix.compiler }}" "--no-website" "--no-asan" \
+        ../utils/macos/build_app.sh "--${{ matrix.config }}" "--${{ matrix.compiler }}" "--no-website" \
           -DCMAKE_IGNORE_PREFIX_PATH=/usr/local -DOPTION_FORCE_EMBEDDED_MINIZIP=ON
         grep -v REVDETECT-BROKEN ../build/VERSION
         # The app bundle must not depend on libraries outside of it
@@ -59,6 +58,11 @@ jobs:
           echo "::error::The app bundle links libraries outside of it"
           exit 1
         fi
+        # TEST ONLY: the bundled app must start (ASan runtime in the debug build)
+        rc=0
+        WidelandsRelease/Widelands.app/Contents/MacOS/widelands --version || rc=$?
+        echo "widelands --version exit code: $rc"
+        otool -L WidelandsRelease/Widelands.app/Contents/MacOS/widelands
         DMGPATH="$(pwd)"
         DMGFILE="$(ls *.dmg)"
         echo "DMG file is: $DMGPATH/$DMGFILE"
