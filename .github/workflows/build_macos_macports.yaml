@@ -9,7 +9,7 @@ jobs:
       matrix:
         config: [debug, release]
         compiler: [clang]
-        osver: [15, 26]
+        osver: [26]
         arch: [x86]
         # Check https://github.com/actions/runner-images#available-images
     name: macOS${{ matrix.osver }}_${{ matrix.arch }} ${{ matrix.config }}
