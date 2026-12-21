@@ -27,7 +27,7 @@ jobs:
       env:
         GH_TOKEN: ${{ github.token }}
       run: |
-        # Homebrew no longer provides bottles for Intel macOS, MacPorts still has binary archives
+        # Homebrew builds most packages from source on Intel macOS, MacPorts has binary archives
         MACOS_MAJOR="$(sw_vers -productVersion | cut -d . -f 1)"
         gh release download --repo macports/macports-base --pattern "MacPorts-*-${MACOS_MAJOR}-*.pkg"
         sudo installer -pkg MacPorts-*.pkg -target /
