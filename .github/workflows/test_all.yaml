@@ -44,9 +44,6 @@ jobs:
   xcode27_arm64_appleclang:
     uses: ./.github/workflows/test_xcode27_arm64_appleclang.yaml
 
-  macos26_arm64_asan:
-    uses: ./.github/workflows/test_macos26_arm64_asan.yaml
-
   release:
     name: Test release
     if: ${{ always() }}

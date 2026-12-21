@@ -54,12 +54,11 @@ jobs:
         DMGFILE="$(ls *.dmg)"
         echo "DMG file is: $DMGPATH/$DMGFILE"
         mv "$DMGFILE" "${{ env.dmg_export }}"
-    # DMG upload is disabled for now
-    #- name: Uploading DMG
-    #  uses: actions/upload-artifact@v7
-    #  with:
-    #    name: Widelands RelWithDebInfo appleclang ${{ env.osname }} DiskImage
-    #    path: "${{ env.dmg_export }}"
+    - name: Uploading DMG
+      uses: actions/upload-artifact@v7
+      with:
+        name: Widelands RelWithDebInfo appleclang ${{ env.osname }} DiskImage
+        path: "${{ env.dmg_export }}"
     - name: download savegame testcases
       run: utils/test/download_loadgame_testcases.sh
     - name: Testsuite
