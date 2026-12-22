@@ -54,11 +54,18 @@ jobs:
         ../utils/macos/build_app.sh "--${{ matrix.config }}" "--${{ matrix.compiler }}" "--no-website" "--no-asan" \
           -DCMAKE_IGNORE_PREFIX_PATH=/usr/local -DOPTION_FORCE_EMBEDDED_MINIZIP=ON
         grep -v REVDETECT-BROKEN ../build/VERSION
-        # The app bundle must not depend on libraries outside of it
-        if otool -L WidelandsRelease/Widelands.app/Contents/MacOS/widelands | grep -E '/opt/local|/usr/local'; then
-          echo "::error::The app bundle links libraries outside of it"
-          exit 1
-        fi
+        # The binary and every bundled library must load their libraries from inside the bundle.
+        # /opt/local (MacPorts) and /usr/local (the runner's Homebrew) exist on this runner, so a
+        # leftover reference still works here, but on a user's Mac without them the app does not start.
+        for f in WidelandsRelease/Widelands.app/Contents/MacOS/widelands WidelandsRelease/Widelands.app/Contents/libs/*; do
+          if otool -L "$f" | tail -n +2 | grep -E '/opt/local|/usr/local'; then
+            echo "::error::$f links libraries outside of the app bundle"
+            exit 1
+          fi
+        done
+        # TEST ONLY: the check must fire for the unbundled binary, and list what it checked
+        otool -L ../widelands | tail -n +2 | grep -E '/opt/local|/usr/local'
+        ls WidelandsRelease/Widelands.app/Contents/libs | wc -l
         # TEST ONLY: the bundled app must start
         WidelandsRelease/Widelands.app/Contents/MacOS/widelands --version
         DMGPATH="$(pwd)"
