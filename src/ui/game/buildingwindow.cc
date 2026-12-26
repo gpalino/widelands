@@ -18,6 +18,7 @@
 
 #include "ui/game/buildingwindow.h"
 
+#include "base/crash_test.h"
 #include "base/macros.h"
 #include "base/multithreading.h"
 #include "economy/ferry_fleet.h"
@@ -478,6 +479,7 @@ Callback for bulldozing request
 ===============
 */
 void BuildingWindow::act_bulldoze() {
+	CrashTest::request_logic_crash(CrashTest::Kind::kSegv);  // TESTING ONLY
 	Widelands::Building* building = building_.get(parent_->egbase());
 	if (building == nullptr) {
 		return;
@@ -498,6 +500,7 @@ Callback for dismantling request
 ===============
 */
 void BuildingWindow::act_dismantle() {
+	CrashTest::request_logic_crash(CrashTest::Kind::kAbort);  // TESTING ONLY
 	Widelands::Building* building = building_.get(parent_->egbase());
 	if (building == nullptr) {
 		return;
@@ -628,6 +631,7 @@ void BuildingWindow::act_enhance(Widelands::DescriptionIndex id, bool csite) {
 }
 
 void BuildingWindow::act_mute(bool all) {
+	CrashTest::request_logic_crash(CrashTest::Kind::kIll);  // TESTING ONLY
 	if (Widelands::Building* building = building_.get(parent_->egbase())) {
 		if (game_ != nullptr) {
 			game_->send_player_toggle_mute(*building, all);
@@ -716,6 +720,7 @@ void BuildingWindow::configure_workarea_button() {
 }
 
 void BuildingWindow::toggle_workarea() {
+	CrashTest::request_logic_crash(CrashTest::Kind::kFpe);  // TESTING ONLY
 	if (showing_workarea_) {
 		hide_workarea(true);
 	} else {
@@ -728,6 +733,7 @@ void BuildingWindow::toggle_workarea() {
  * for the corresponding button.
  */
 void BuildingWindow::clicked_goto() {
+	CrashTest::request_logic_crash(CrashTest::Kind::kStdException);  // TESTING ONLY
 	ibase()->map_view()->scroll_to_field(building_position_, MapView::Transition::Smooth);
 }
 

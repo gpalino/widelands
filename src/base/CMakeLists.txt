@@ -14,6 +14,7 @@ wl_library(base
     format/write_number.h
     backtrace_provider.h
     backtrace_provider.cc
+    crash_test.h
     i18n.h
     i18n.cc
     multithreading.h

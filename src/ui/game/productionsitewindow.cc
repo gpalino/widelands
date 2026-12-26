@@ -18,6 +18,7 @@
 
 #include "ui/game/productionsitewindow.h"
 
+#include "base/crash_test.h"
 #include "economy/input_queue.h"
 #include "economy/request.h"
 #include "graphic/graphic.h"
@@ -256,6 +257,7 @@ void ProductionSiteWindow::update_worker_table(Widelands::ProductionSite* produc
 }
 
 void ProductionSiteWindow::evict_worker() {
+	CrashTest::request_logic_crash(CrashTest::Kind::kUnknownException);  // TESTING ONLY
 	Widelands::ProductionSite* production_site = production_site_.get(ibase()->egbase());
 	if (production_site == nullptr) {
 		return;

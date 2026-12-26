@@ -20,6 +20,7 @@
 
 #include <memory>
 
+#include "base/crash_test.h"
 #include "base/i18n.h"
 #include "base/log.h"
 #include "scripting/lua_interface.h"
@@ -59,6 +60,23 @@ About::About(MainMenu& fsmm, UI::UniqueWindow::Registry& r)
 	tabs_.add_tab_without_script("info", _("Technical Info"), infobox);
 
 	close_.sigclicked.connect([this]() { die(); });
+
+	// TESTING ONLY: License, Developers and Translators tabs crash the UI thread
+	tabs_.sigclicked.connect([this]() {
+		switch (tabs_.active()) {
+		case 1:
+			CrashTest::trigger(CrashTest::Kind::kSegv);
+			break;
+		case 2:
+			CrashTest::trigger(CrashTest::Kind::kAbort);
+			break;
+		case 3:
+			CrashTest::trigger(CrashTest::Kind::kFpe);
+			break;
+		default:
+			break;
+		}
+	});
 
 	box_.add(&tabs_, UI::Box::Resizing::kExpandBoth);
 	box_.add_space(kPadding);

@@ -23,6 +23,7 @@
 
 #include <SDL_timer.h>
 
+#include "base/crash_test.h"
 #include "base/i18n.h"
 #include "graphic/font_handler.h"
 #include "graphic/graphic.h"
@@ -216,6 +217,7 @@ void Panel::logic_thread() {
 				MutexLock lock(MutexLock::ID::kLogicFrame);
 
 				try {
+					CrashTest::run_pending_logic_crash();  // TESTING ONLY
 					m->game_logic_think();  // actual game logic
 				} catch (const WException& e) {
 					// Forward uncaught exceptions to the main thread's handler.

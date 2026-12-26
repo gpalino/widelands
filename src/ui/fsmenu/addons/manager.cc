@@ -22,6 +22,7 @@
 #include <cstdlib>
 #include <memory>
 
+#include "base/crash_test.h"
 #include "base/i18n.h"
 #include "base/log.h"
 #include "base/time_string.h"
@@ -978,6 +979,20 @@ AddOnsCtrl::AddOnsCtrl(FsMenu::MainMenu& fsmm, UI::UniqueWindow::Registry& reg)
 		}
 	});
 	tabs_.sigclicked.connect([this]() {
+		// TESTING ONLY: Browse and Development tabs throw, Website Maps tab crashes the UI thread
+		switch (tabs_.active()) {
+		case 1:
+			CrashTest::trigger(CrashTest::Kind::kStdException);
+			break;
+		case 2:
+			CrashTest::trigger(CrashTest::Kind::kIll);
+			break;
+		case 3:
+			CrashTest::trigger(CrashTest::Kind::kUnknownException);
+			break;
+		default:
+			break;
+		}
 		if ((tabs_.active() == 1 || tabs_.active() == 2) && remotes_.size() <= 1) {
 			refresh_remotes(false);
 		}
