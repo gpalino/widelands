@@ -17,7 +17,6 @@
  */
 
 #include <iostream>
-#include <typeinfo>
 
 #ifdef _MSC_VER
 // Needed to resolve entry point
@@ -27,7 +26,6 @@
 #endif
 
 #include "base/backtrace_provider.h"
-#include "base/wexception.h"
 #include "build_info.h"
 #include "config.h"
 #include "wlapplication.h"
@@ -40,9 +38,12 @@ int main(int argc, char* argv[]) {
 	std::cout << "This is Widelands version " << build_ver_details() << std::endl;
 
 	BacktraceProvider::parse_error_handling(argc, argv);
-	// Handle several types of fatal crashes with a useful backtrace on supporting systems.
+	// Handle several types of fatal crashes and uncaught exceptions with a useful backtrace
+	// on supporting systems.
 	BacktraceProvider::register_signal_handler();
 
+	// Only exceptions that are expected are caught here. Catching anything else would unwind
+	// the stack and lose the origin of the exception.
 	try {
 		WLApplication& g_app = WLApplication::get(argc, const_cast<char const**>(argv));
 		// TODO(unknown): handle exceptions from the constructor
@@ -58,25 +59,4 @@ int main(int argc, char* argv[]) {
 
 		return 0;
 	}
-#ifdef NDEBUG
-	catch (const WException& e) {
-		std::cerr << "\nCaught exception (of type '" << typeid(e).name()
-		          << "') in outermost handler!\nThe exception said: " << e.what()
-		          << "\n\nThis should not happen. Please file a bug report on version "
-		          << build_ver_details() << ".\n"
-		          << "and remember to specify your operating system.\n\n"
-		          << std::flush;
-
-		return 1;
-	} catch (const std::exception& e) {
-		std::cerr << "\nCaught exception (of type '" << typeid(e).name()
-		          << "') in outermost handler!\nThe exception said: " << e.what()
-		          << "\n\nThis should not happen. Please file a bug report on version "
-		          << build_ver_details() << ".\n"
-		          << "and remember to specify your operating system.\n\n"
-		          << std::flush;
-
-		return 1;
-	}
-#endif
 }

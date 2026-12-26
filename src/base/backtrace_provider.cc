@@ -22,9 +22,11 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <exception>
 #include <iostream>
 #include <sstream>
 #include <thread>
+#include <typeinfo>
 
 #ifdef _WIN32
 #include <windows.h>
@@ -49,17 +51,32 @@ std::string BacktraceProvider::crash_dir = "./widelands_crash_report_";
 #if defined(PRINT_BACKTRACE_CPPTRACE) || defined(PRINT_BACKTRACE_EXECINFO)
 // Execinfo implementation taken from https://stackoverflow.com/a/77336
 // Cpptrace implementation described in https://github.com/jeremy-rifkin/cpptrace
-static void segfault_handler(const int sig) {
-#ifdef _WIN32
-	// Windows has no SA_RESETHAND, restore default handling manually
-	signal(sig, SIG_DFL);
-#endif
-	const std::string signal_description = BacktraceProvider::get_signal_description(sig);
+
+// Describes the exception that the current thread is handling, or that it threw and nobody
+// caught. Returns an empty string if there is none.
+static std::string describe_current_exception() {
+	try {
+		if (const std::exception_ptr current = std::current_exception()) {
+			std::rethrow_exception(current);
+		}
+	} catch (const std::exception& e) {
+		return std::string("Current exception (of type '") + typeid(e).name() + "'): " + e.what();
+	} catch (...) {
+		return "Current exception is of unknown type";
+	}
+	return std::string();
+}
+
+static void write_crash_report(const std::string& reason) {
+	const std::string exception_description = describe_current_exception();
 
 	std::cout << std::endl
 	          << "##############################" << std::endl
-	          << "FATAL ERROR: Received signal " << signal_description << std::endl
-	          << "Backtrace:" << std::endl;
+	          << "FATAL ERROR: Received " << reason << std::endl;
+	if (!exception_description.empty()) {
+		std::cout << exception_description << std::endl;
+	}
+	std::cout << "Backtrace:" << std::endl;
 
 #ifdef PRINT_BACKTRACE_CPPTRACE
 	std::ostringstream stacktrace;
@@ -106,9 +123,12 @@ static void segfault_handler(const int sig) {
 		          << std::endl;
 	} else {
 		fprintf /* NOLINT codecheck */ (
-		   file, "Crash report for Widelands %s %s at %s, signal %s\n\n**** BEGIN BACKTRACE ****\n",
-		   build_ver_details().c_str(), thread_name.c_str(), timestr.c_str(),
-		   signal_description.c_str());
+		   file, "Crash report for Widelands %s %s at %s, %s\n", build_ver_details().c_str(),
+		   thread_name.c_str(), timestr.c_str(), reason.c_str());
+		if (!exception_description.empty()) {
+			fprintf /* NOLINT codecheck */ (file, "%s\n", exception_description.c_str());
+		}
+		fputs("\n**** BEGIN BACKTRACE ****\n", file);
 #ifdef PRINT_BACKTRACE_CPPTRACE
 		fputs(stacktrace.str().c_str(), file);
 #elif defined(PRINT_BACKTRACE_EXECINFO)
@@ -121,6 +141,14 @@ static void segfault_handler(const int sig) {
 		fclose(file);
 		std::cout << "The crash report was also saved to " << filename << std::endl << std::endl;
 	}
+}
+
+static void segfault_handler(const int sig) {
+#ifdef _WIN32
+	// Windows has no SA_RESETHAND, restore default handling manually
+	signal(sig, SIG_DFL);
+#endif
+	write_crash_report("signal " + BacktraceProvider::get_signal_description(sig));
 
 	// Do not run atexit handlers or static destructors on a possibly corrupted state.
 	// Re-raise with default action to keep core dumps, OS crash reporters and exit status.
@@ -147,30 +175,40 @@ static void install_crash_handler(const int sig) {
 }
 
 #ifdef _WIN32
-// The CRT keeps SIGSEGV, SIGILL and SIGFPE handlers per thread, so signal() in main()
-// does not catch crashes in other threads. The unhandled exception filter is process-wide.
+// Hardware exceptions (access violation, division by zero, ...) are reported from the
+// process-wide unhandled exception filter. The CRT could map some of them to signals, but it
+// keeps the SIGSEGV, SIGILL and SIGFPE handlers per thread.
+static LPTOP_LEVEL_EXCEPTION_FILTER previous_exception_filter = nullptr;
+
 static LONG WINAPI unhandled_exception_filter(EXCEPTION_POINTERS* info) {
-	int sig = SIGSEGV;
-	switch (info->ExceptionRecord->ExceptionCode) {
-	case EXCEPTION_ILLEGAL_INSTRUCTION:
-	case EXCEPTION_PRIV_INSTRUCTION:
-		sig = SIGILL;
-		break;
-	case EXCEPTION_FLT_DENORMAL_OPERAND:
-	case EXCEPTION_FLT_DIVIDE_BY_ZERO:
-	case EXCEPTION_FLT_INEXACT_RESULT:
-	case EXCEPTION_FLT_INVALID_OPERATION:
-	case EXCEPTION_FLT_OVERFLOW:
-	case EXCEPTION_FLT_STACK_CHECK:
-	case EXCEPTION_FLT_UNDERFLOW:
-	case EXCEPTION_INT_DIVIDE_BY_ZERO:
-	case EXCEPTION_INT_OVERFLOW:
-		sig = SIGFPE;
-		break;
-	default:
-		break;
+	const DWORD code = info->ExceptionRecord->ExceptionCode;
+
+	// An uncaught C++ exception is not a crash yet. The filter of the C++ runtime turns it
+	// into std::terminate(), which reports the exception and raises SIGABRT.
+	// MSVC throws C++ exceptions with this code, see
+	// https://devblogs.microsoft.com/oldnewthing/20100730-00/?p=13273
+	constexpr DWORD kMsvcCxxException = 0xE06D7363;
+	// GCC and Clang use STATUS_GCC_THROW and its variants, which differ in the masked bits,
+	// see libgcc/unwind-seh.c in GCC and libunwind/src/Unwind-seh.cpp in LLVM. The test is
+	// the same as in mingw-w64-crt/crt/crtexe.c of mingw-w64.
+	constexpr DWORD kGccCxxException = 0x20474343;
+	constexpr DWORD kGccCxxExceptionMask = 0x20FFFFFF;
+	if (code == kMsvcCxxException || (code & kGccCxxExceptionMask) == kGccCxxException) {
+		return previous_exception_filter != nullptr ? previous_exception_filter(info) :
+		                                              EXCEPTION_CONTINUE_SEARCH;
 	}
-	segfault_handler(sig);
+
+	// A crash inside the crash handler must not re-enter it.
+	static thread_local bool handler_entered = false;
+	if (!handler_entered) {
+		handler_entered = true;
+		std::ostringstream reason;
+		reason << "exception 0x" << std::hex << std::uppercase << code;
+		write_crash_report(reason.str());
+	}
+
+	// The system ends the process now. Crash dumps and debuggers that are configured for
+	// unhandled exceptions still get their chance.
 	return EXCEPTION_CONTINUE_SEARCH;
 }
 #endif  // _WIN32
@@ -205,20 +243,45 @@ bool BacktraceProvider::parse_error_handling(int argc, char* argv[]) {
 	return error_handling;
 }
 
+// Reports an exception that nobody caught. The stack of the throwing thread is not unwound
+// when this is called, so abort() lets the crash handler, a debugger or a core dump show
+// where the exception was thrown.
+[[noreturn]] static void handle_uncaught_exception() {
+	if (const std::exception_ptr uncaught = std::current_exception()) {
+		try {
+			std::rethrow_exception(uncaught);
+		} catch (const std::exception& e) {
+			std::cerr << "\nUncaught exception (of type '" << typeid(e).name()
+			          << "')!\nThe exception said: " << e.what();
+		} catch (...) {
+			std::cerr << "\nUncaught exception of unknown type!";
+		}
+		std::cerr << "\n\nThis should not happen. Please file a bug report on version "
+		          << build_ver_details() << ".\n"
+		          << "and remember to specify your operating system.\n\n"
+		          << std::flush;
+	}
+	std::abort();
+}
+
 void BacktraceProvider::register_signal_handler() {
-#if defined(PRINT_BACKTRACE_CPPTRACE) || defined(PRINT_BACKTRACE_EXECINFO)
 	if (!error_handling) {
 		return;
 	}
-	for (int s : {
-#ifdef SIGBUS
-	        SIGBUS,  // Not available on all systems
+	std::set_terminate(handle_uncaught_exception);
+#if defined(PRINT_BACKTRACE_CPPTRACE) || defined(PRINT_BACKTRACE_EXECINFO)
+#ifdef _WIN32
+	install_crash_handler(SIGABRT);
+#ifdef _MSC_VER
+	// The debug runtime shows the "abort() has been called" dialog before it raises SIGABRT,
+	// and choosing Abort there ends the program without a crash report.
+	_set_abort_behavior(0, _WRITE_ABORT_MSG);
 #endif
-	        SIGABRT, SIGFPE, SIGILL, SIGSEGV}) {
+	previous_exception_filter = SetUnhandledExceptionFilter(unhandled_exception_filter);
+#else
+	for (int s : {SIGABRT, SIGBUS, SIGFPE, SIGILL, SIGSEGV}) {
 		install_crash_handler(s);
 	}
-#ifdef _WIN32
-	SetUnhandledExceptionFilter(unhandled_exception_filter);
 #endif
 #endif  // PRINT_BACKTRACE_CPPTRACE || PRINT_BACKTRACE_EXECINFO
 }

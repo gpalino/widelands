@@ -50,7 +50,6 @@ if (WIN32)
       main.cc
       ${WIN32_ICON_O}
     DEPENDS
-      base_exceptions
       widelands_ball_of_mud
       build_info
   )
@@ -60,7 +59,6 @@ else()
       main.cc
     DEPENDS
       base
-      base_exceptions
       widelands_ball_of_mud
       build_info
   )
