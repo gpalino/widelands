@@ -82,12 +82,17 @@ inline void trigger(Kind k) {
     case Kind::kStdException:
         throw std::runtime_error("CrashTest: artificial std::runtime_error");
     case Kind::kIll:
-        // ud2 on x86/x86_64; on ARM64 Linux/macOS __builtin_trap() raises SIGTRAP instead
-#ifdef _MSC_VER
+        // An undefined instruction, to raise SIGILL. __builtin_trap() raises SIGTRAP on ARM64.
+#if defined(_MSC_VER)
         __ud2();
+#elif defined(__aarch64__)
+        asm volatile("udf #0");
+#elif defined(__x86_64__) || defined(__i386__)
+        asm volatile("ud2");
 #else
         __builtin_trap();
 #endif
+        break;
     case Kind::kUnknownException:
         throw 42;  // NOLINT
     case Kind::kNone:
