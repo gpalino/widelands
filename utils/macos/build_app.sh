@@ -156,6 +156,9 @@ EOF
    if [ -e "$PREFIX_PATH/lib/libSDL3.dylib" ]; then
       echo "Bundling SDL3 for sdl2-compat ..."
       cp -L "$PREFIX_PATH/lib/libSDL3.dylib" "$DESTINATION/Widelands.app/Contents/libs/libSDL3.dylib"
+      # dylibbundler sets the install name only of the libraries it copies itself
+      install_name_tool -id "@executable_path/../libs/libSDL3.dylib" \
+         "$DESTINATION/Widelands.app/Contents/libs/libSDL3.dylib"
       dylibbundler --bundle-deps --no-codesign \
          --fix-file "$DESTINATION/Widelands.app/Contents/libs/libSDL3.dylib" \
          --dest-dir "$DESTINATION/Widelands.app/Contents/libs"
