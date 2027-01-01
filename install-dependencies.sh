@@ -211,8 +211,6 @@ elif [ "$DISTRO" = "macports" ]; then
    for PKG in $(cat "${WL_DIR}"/utils/macos/packages) ; do
       case "$PKG" in
          icu4c) PKG=icu ;;
-         # MacPorts has no plain python port, python3 comes with the Xcode Command Line Tools
-         python) continue ;;
          sdl2*) PKG="lib$PKG" ;;
       esac
       PKGS="$PKGS $PKG"
