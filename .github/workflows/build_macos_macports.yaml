@@ -38,6 +38,8 @@ jobs:
       run: |
         sudo port -N selfupdate
         ./install-dependencies.sh macports
+        # TEST ONLY: the debug build gets MacPorts' SDL3, which build_app.sh must then bundle
+        if [ "${{ matrix.config }}" = debug ]; then sudo port -N install SDL3; fi
     - name: Building
       env:
         # Exports for build_app.sh
@@ -63,6 +65,15 @@ jobs:
             exit 1
           fi
         done
+        # TEST ONLY: the check must fire for the unbundled binary; SDL3 only in the debug bundle
+        otool -L ../widelands | tail -n +2 | grep -E '/opt/local|/usr/local'
+        ls -l WidelandsRelease/Widelands.app/Contents/libs
+        if [ "${{ matrix.config }}" = debug ]; then
+          test -e WidelandsRelease/Widelands.app/Contents/libs/libSDL3.dylib
+        else
+          test ! -e WidelandsRelease/Widelands.app/Contents/libs/libSDL3.dylib
+        fi
+        WidelandsRelease/Widelands.app/Contents/MacOS/widelands --version
         DMGPATH="$(pwd)"
         DMGFILE="$(ls *.dmg)"
         echo "DMG file is: $DMGPATH/$DMGFILE"

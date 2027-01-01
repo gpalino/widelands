@@ -1,0 +1,80 @@
+name: MacPorts tests
+on:
+  push:
+    branches: [ macports-tests ]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  macos:
+    uses: ./.github/workflows/build_macos.yaml
+
+  macos-macports:
+    uses: ./.github/workflows/build_macos_macports.yaml
+
+  release:
+    name: Test release
+    if: ${{ always() }}
+    needs: [macos, macos-macports]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      NEEDS: ${{ toJSON(needs) }}
+    steps:
+      - name: Download artifacts
+        uses: actions/download-artifact@v8
+        continue-on-error: true
+        with:
+          path: artifacts
+      - name: Create release
+        run: |
+          TAG="macports_$(date -u +%Y%m%d)_${GITHUB_SHA::10}"
+          echo "Release: $TAG"
+          {
+            echo "Commit: ${GITHUB_SHA}"
+            echo "Run: ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID} (attempt ${GITHUB_RUN_ATTEMPT})"
+            echo
+            echo "| Workflow | Result |"
+            echo "|---|---|"
+            jq -r 'to_entries[] | "| \(.key) | \(.value.result) |"' <<< "$NEEDS"
+          } > release_notes
+          cat release_notes
+          CHANGED="$(gh api "repos/${GITHUB_REPOSITORY}/compare/${GITHUB_SHA}...${GITHUB_REF_NAME}" \
+            --jq '[.files[]?.filename | select(startswith(".github/workflows/"))] | length')"
+          if [ "$CHANGED" != 0 ]; then
+            echo "::warning::No release: ${GITHUB_REF_NAME} has moved on with workflow changes ($CHANGED files)"
+            exit 0
+          fi
+          gh release delete "$TAG" --repo "$GITHUB_REPOSITORY" --cleanup-tag --yes || echo "No old release $TAG"
+          mkdir -p upload artifacts
+          find artifacts -type f -name '*.dmg' -exec mv -v {} upload/ \;
+          shopt -s nullglob
+          FILES=(upload/*)
+          gh release create "$TAG"            \
+            --repo "$GITHUB_REPOSITORY"       \
+            --target "$GITHUB_SHA"            \
+            --prerelease                      \
+            --title "$TAG"                    \
+            --notes-file release_notes
+          if [ ${#FILES[@]} -gt 0 ]; then
+            gh release upload "$TAG" --repo "$GITHUB_REPOSITORY" "${FILES[@]}"
+          fi
+      - name: Keep the two newest macports releases
+        run: |
+          gh release list --repo "$GITHUB_REPOSITORY" --limit 200 --json tagName,createdAt \
+            --jq '[.[] | select(.tagName | startswith("macports_"))] | sort_by(.createdAt) | reverse | .[2:][].tagName' |
+            while read -r OLD; do
+              echo "Deleting $OLD"
+              gh release delete "$OLD" --repo "$GITHUB_REPOSITORY" --cleanup-tag --yes
+            done
+          # Tags left behind without a release
+          git ls-remote --tags "${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}" 'macports_*' | sed 's|.*refs/tags/||' |
+            while read -r T; do
+              gh release view "$T" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1 && continue
+              echo "Deleting tag $T"
+              gh api -X DELETE "repos/${GITHUB_REPOSITORY}/git/refs/tags/$T"
+            done

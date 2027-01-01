@@ -41,6 +41,9 @@ jobs:
         cd build_wl/
         ../utils/macos/build_app.sh "--${{ matrix.config }}" "--${{ matrix.compiler }}" "--no-website" "--no-asan"
         grep -v REVDETECT-BROKEN ../build/VERSION
+        # TEST ONLY: Homebrew's sdl2-compat needs SDL3 in the bundle
+        ls -l WidelandsRelease/Widelands.app/Contents/libs/libSDL*
+        test -e WidelandsRelease/Widelands.app/Contents/libs/libSDL3.dylib
         DMGPATH="$(pwd)"
         DMGFILE="$(ls *.dmg)"
         echo "DMG file is: $DMGPATH/$DMGFILE"
