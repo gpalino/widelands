@@ -43,7 +43,8 @@ echo "* msysucrt64   MSYS2 UCRT64"
 echo "* vcpkg        MSVC"
 echo " "
 echo "Mac:"
-echo "*homebrew   Homebrew"
+echo "* homebrew  Homebrew"
+echo "* macports  MacPorts"
 echo " "
 echo "We will try to install the following dependencies:"
 echo " "
@@ -91,6 +92,8 @@ if [ -z "$DISTRO" ]; then
      DISTRO="void"
    elif brew --prefix > /dev/null 2>&1; then
      DISTRO="homebrew"
+   elif port version > /dev/null 2>&1; then
+     DISTRO="macports"
    fi
 else
    shift 1
@@ -200,6 +203,21 @@ elif [ "$DISTRO" = "homebrew" ]; then
    else
        brew install $@ $PKGS
    fi
+
+elif [ "$DISTRO" = "macports" ]; then
+   echo "Installing dependencies for Mac MacPorts..."
+   # utils/macos/packages uses the Homebrew names
+   PKGS=''
+   for PKG in $(cat "${WL_DIR}"/utils/macos/packages) ; do
+      case "$PKG" in
+         icu4c) PKG=icu ;;
+         # MacPorts has no plain python port, python3 comes with the Xcode Command Line Tools
+         python) continue ;;
+         sdl2*) PKG="lib$PKG" ;;
+      esac
+      PKGS="$PKGS $PKG"
+   done
+   sudo port -N install $@ $PKGS
 
 elif [ "$DISTRO" = "solus" ]; then
    echo "Installing dependencies for Solus..."
