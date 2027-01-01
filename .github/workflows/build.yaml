@@ -96,6 +96,7 @@ jobs:
             - 'compile.sh' # called by utils/macos/build_app.sh, calls install-dependencies.sh
             - 'utils/macos/*'
             - '.github/workflows/build_macos.yaml' # calls install-dependencies.sh
+            - '.github/workflows/build_macos_macports.yaml' # calls install-dependencies.sh
           appimage:
             - *installer
             - 'utils/ubuntu/packages'
@@ -135,6 +136,11 @@ jobs:
     if: needs.changes.outputs.inst_macos == 'true'
     uses: ./.github/workflows/build_macos.yaml
 
+  macos-macports:
+    needs: [changes, pre-build_checks]
+    if: needs.changes.outputs.inst_macos == 'true'
+    uses: ./.github/workflows/build_macos_macports.yaml
+
   appimage:
     if: >
       github.repository == 'widelands/widelands' && github.ref == 'refs/heads/master' &&
@@ -145,7 +151,7 @@ jobs:
   dev_release:
     name: Automated development pre-release
     if: ${{ github.repository == 'widelands/widelands' && github.ref == 'refs/heads/master' && always() }}
-    needs: [windows, windows-msvc, windows-arm, macos, appimage]
+    needs: [windows, windows-msvc, windows-arm, macos, macos-macports, appimage]
     runs-on: "ubuntu-latest"
     steps:
       - name: Checkout

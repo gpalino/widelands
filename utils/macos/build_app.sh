@@ -149,13 +149,17 @@ EOF
 	--fix-file "$DESTINATION/Widelands.app/Contents/MacOS/widelands" \
 	--dest-dir "$DESTINATION/Widelands.app/Contents/libs"
 
-   # Homebrew's SDL2 is sdl2-compat, which loads SDL3 at run time with dlopen(), first from
-   # its own directory. dylibbundler only follows link-time dependencies, so SDL3 is added here.
-   echo "Bundling SDL3 for sdl2-compat ..."
-   cp -L "$(brew --prefix sdl3)/lib/libSDL3.dylib" "$DESTINATION/Widelands.app/Contents/libs/libSDL3.dylib"
-   dylibbundler --bundle-deps --no-codesign \
-      --fix-file "$DESTINATION/Widelands.app/Contents/libs/libSDL3.dylib" \
-      --dest-dir "$DESTINATION/Widelands.app/Contents/libs"
+   # sdl2-compat (Homebrew's SDL2) loads SDL3 at run time with dlopen(), first from its own
+   # directory. dylibbundler only follows link-time dependencies, so SDL3 is added here whenever
+   # the package manager has it. A package manager with a real SDL2, like MacPorts, has SDL3 only
+   # when it was installed for something else, and then bundling it does no harm.
+   if [ -e "$PREFIX_PATH/lib/libSDL3.dylib" ]; then
+      echo "Bundling SDL3 for sdl2-compat ..."
+      cp -L "$PREFIX_PATH/lib/libSDL3.dylib" "$DESTINATION/Widelands.app/Contents/libs/libSDL3.dylib"
+      dylibbundler --bundle-deps --no-codesign \
+         --fix-file "$DESTINATION/Widelands.app/Contents/libs/libSDL3.dylib" \
+         --dest-dir "$DESTINATION/Widelands.app/Contents/libs"
+   fi
 
    echo "Re-sign libraries with 'ad-hoc signing' see man codesign"
    codesign --sign - --force $DESTINATION/Widelands.app/Contents/libs/*
@@ -167,10 +171,16 @@ EOF
 }
 
 function BuildWidelands() {
-   PREFIX_PATH=$(brew --prefix)
-   # TODO(tothxa): I don't think this is actually needed, as brew isn't used in this script
-   eval "$($PREFIX_PATH/bin/brew shellenv)"
-   export CMAKE_PREFIX_PATH="${PREFIX_PATH}/opt/icu4c"
+   # PREFIX_PATH is the prefix of the package manager that provides the libraries: Homebrew's,
+   # unless the caller's CMAKE_PREFIX_PATH names another one, e.g. /opt/local for MacPorts.
+   if [ -n "$CMAKE_PREFIX_PATH" ]; then
+      PREFIX_PATH="${CMAKE_PREFIX_PATH%%:*}"
+   else
+      PREFIX_PATH=$(brew --prefix)
+      # TODO(tothxa): I don't think this is actually needed, as brew isn't used in this script
+      eval "$($PREFIX_PATH/bin/brew shellenv)"
+      export CMAKE_PREFIX_PATH="${PREFIX_PATH}/opt/icu4c"
+   fi
 
    echo "FIXED ICU Issue $CMAKE_PREFIX_PATH"
 
